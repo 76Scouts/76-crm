@@ -1494,6 +1494,24 @@ function saveFail(tbl,op,fields,err){
       .then(()=>{},()=>{});
   }catch(e){}
 }
+function errMsg(e){
+  const c=String((e&&e.code)||''), m=String((e&&(e.message||e.error_description||e.error))||'');
+  if(typeof netErr==='function'&&e&&typeof e==='object'&&netErr(e))
+    return t('Δεν υπάρχει σύνδεση με τον διακομιστή. Έλεγξε το ίντερνετ και ξαναδοκίμασε.');
+  if(c==='PGRST301'||c==='401'||/JWT expired|jwt|not authenticated|invalid claim/i.test(m))
+    return t('Η σύνδεσή σου έληξε. Βγες και ξαναμπές, και μετά ξαναδοκίμασε.');
+  if(c==='42501'||/row-level security|permission denied/i.test(m))
+    return t('Δεν έχεις δικαίωμα γι\' αυτή την αλλαγή. Αν πρέπει να την κάνεις, ζήτησέ το από τον Α.Σ.');
+  if(c==='23505')return t('Υπάρχει ήδη καταχωρημένο. Έλεγξε μήπως το πέρασε κάποιος άλλος.');
+  if(c==='23502')return t('Λείπει υποχρεωτικό στοιχείο. Συμπλήρωσέ το και ξαναδοκίμασε.');
+  if(c==='23503')return t('Συνδέεται με κάτι που δεν υπάρχει πια. Ανανέωσε τη σελίδα και ξαναδοκίμασε.');
+  if(c==='23514')return t('Η τιμή δεν είναι αποδεκτή. Διόρθωσέ την και ξαναδοκίμασε.');
+  if(['22P02','22007','22008','22003'].includes(c))return t('Κάποιο πεδίο δεν έχει σωστή μορφή (π.χ. ημερομηνία ή αριθμός). Διόρθωσέ το και ξαναδοκίμασε.');
+  if(c==='PGRST116')return t('Δεν βρέθηκε — ίσως άλλαξε στο μεταξύ. Ανανέωσε τη σελίδα και ξαναδοκίμασε.');
+  if(c==='57014'||/timeout|timed out/i.test(m))return t('Άργησε πολύ να απαντήσει. Ξαναδοκίμασε σε λίγο.');
+  if(c==='429'||/rate limit|too many/i.test(m))return t('Πολλές προσπάθειες σε λίγο χρόνο. Περίμενε ένα λεπτό και ξαναδοκίμασε.');
+  return t('Κάτι δεν πήγε καλά και δεν αποθηκεύτηκε. Ξαναδοκίμασε· αν επιμένει, ενημέρωσε τον Τεχνικό.');
+}
 const CERR_SEEN=new Set();
 function clientError(kind, err, where){
   try{
@@ -1607,7 +1625,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MON=['Ιανουαρίου','Φεβρουαρίου','Μαρτίου','Απριλίου','Μαΐου','Ιουνίου','Ιουλίου','Αυγούστου','Σεπτεμβρίου','Οκτωβρίου','Νοεμβρίου','Δεκεμβρίου'];
 const p2=n=>String(n).padStart(2,'0');
-const fdate=d=>{if(!d)return'—';const x=new Date(d);return p2(x.getDate())+' '+MON[x.getMonth()]+' '+x.getFullYear();};
+const fdate=d=>{if(!d)return'—';const x=new Date(d);
+  try{ return new Intl.DateTimeFormat(LANG==='en'?'en-GB':'el-GR',{day:'2-digit',month:'long',year:'numeric'}).format(x); }
+  catch(e){ return p2(x.getDate())+' '+MON[x.getMonth()]+' '+x.getFullYear(); } };
 const fshort=d=>{if(!d)return'—';const x=new Date(d);return x.getDate()+' '+MON[x.getMonth()];};
 const fgr=s=>{if(!s)return'';const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim());return m?p2(m[1])+'/'+p2(m[2])+'/'+m[3]:s;};
 const FAKE_PH0=['99123456','99112233','99001122','99000076','99007600'];
@@ -1863,7 +1883,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-11-28 22:32'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-11-30 00:19'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -4157,6 +4177,14 @@ function latPick(fn,ln,mails){
   return {latin_name:latin(s,ms),latin_src:hit?'email':'rule'};
 }
 const latMails=p=>[p&&p.email,...(p&&p.id?carersOfPerson(p.id).filter(x=>!carerRestricted(x)).map(x=>x.p.email):[])].filter(Boolean);
+
+async function withBusy(btn, fn){
+  if(btn&&btn.dataset&&btn.dataset.busy==='1')return;
+  const prev=btn?!!btn.disabled:false;
+  if(btn){ btn.dataset.busy='1'; btn.disabled=true; btn.setAttribute('aria-busy','true'); }
+  try{ return await fn(); }
+  finally{ if(btn){ delete btn.dataset.busy; btn.disabled=prev; btn.removeAttribute('aria-busy'); } }
+}
 const xaOn=()=>PREFS.kin!=='off';
 const xaCalm=()=>{ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches }catch(e){ return true } };
 function xaRain(){
@@ -6469,6 +6497,7 @@ function moneyParse(raw){
   return {ok:true, v:Math.round(Number(int+'.'+(dec||'0'))*100)/100};
 }
 const moneyShow=v=>v==null||v===''||!isFinite(Number(v))?'':String(Math.round(Number(v)*100)/100).replace('.',',');
+const eur=v=>{ const s=moneyShow(v); if(!s)return '—'; const [a,b='']=s.split(','); return a+','+(b+'00').slice(0,2)+'\u00a0€'; };
 function sniffDelim(txt){
   const line=(()=>{let q=false;for(let i=0;i<txt.length;i++){const c=txt[i];
     if(c==='"'){if(q&&txt[i+1]==='"'){i++;continue}q=!q}
@@ -14516,7 +14545,7 @@ function grantsBody(){
   });
 };
 
-const eur=v=>(v==null||v==='')?'—':'€'+Number(v).toFixed(2);
+const eurPalio=v=>(v==null||v==='')?'—':'€'+Number(v).toFixed(2);
 const TIERLBL={paidi_1:'1ο παιδί',paidi_2:'2ο+ παιδί',paidi_bathm:'Παιδί βαθμοφόρου',diktyo:'Δίκτυο',bathmoforos:'Βαθμοφόρος'};
 V.fees=()=>{
   const rows=D.my.filter(x=>x.scout_year===YEAR&&!x.voided_at)
@@ -14551,9 +14580,9 @@ V.fees=()=>{
   const tile=(cls,k,v,s)=>`<div class="tile ${cls}" style="cursor:default"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
   const line=x=>`<span class="pill" style="margin:3px 3px 0 0">${sdot(x.r.section||secOf(x.p))}
      <span class="pn" data-p="${x.p.id}">${pn(x.p)}</span>
-     <span class="dim">${TIERLBL[x.r.fee_tier]||'—'} · ${eur(x.r.fee_due)}${(x.r.fee_paid!=null&&Number(x.r.fee_paid)!==Number(x.r.fee_due))?` · <b style="color:var(--warn)">πλήρωσε ${eur(x.r.fee_paid)}</b>`:''}</span></span>`;
+     <span class="dim">${TIERLBL[x.r.fee_tier]||'—'} · ${eurPalio(x.r.fee_due)}${(x.r.fee_paid!=null&&Number(x.r.fee_paid)!==Number(x.r.fee_due))?` · <b style="color:var(--warn)">πλήρωσε ${eurPalio(x.r.fee_paid)}</b>`:''}</span></span>`;
   const famRow=f=>`<tr><td>${f.a.map(line).join(' ')}</td>
-     <td style="white-space:nowrap;text-align:right"><b style="color:${f.d>0?'var(--warn)':'var(--ink2)'}">${f.d>0?'+':''}${eur(f.d)}</b></td></tr>`;
+     <td style="white-space:nowrap;text-align:right"><b style="color:${f.d>0?'var(--warn)':'var(--ink2)'}">${f.d>0?'+':''}${eurPalio(f.d)}</b></td></tr>`;
   const toSyst=sum(rows,x=>{const f=sched.find(s=>s.tier===x.r.fee_tier);return f?Number(f.systima):0});
 
   $('view').innerHTML=`
@@ -14563,8 +14592,8 @@ V.fees=()=>{
 
     <div class="tiles">
       ${tile('', 'Εγγραφές', rows.length, esc(YEAR))}
-      ${tile('', 'Οφειλόμενα', eur(due), 'κατά Σ.Π.Κ.')}
-      ${tile(unpaid.length?'warn':'ok', 'Καταγεγραμμένα', eur(paid), unpaid.length?unpaid.length+' χωρίς πληρωμή':'όλα')}
+      ${tile('', 'Οφειλόμενα', eurPalio(due), 'κατά Σ.Π.Κ.')}
+      ${tile(unpaid.length?'warn':'ok', 'Καταγεγραμμένα', eurPalio(paid), unpaid.length?unpaid.length+' χωρίς πληρωμή':'όλα')}
       ${tile(diffs.length?'warn':'ok', 'Αποκλίσεις', diffs.length, 'οικογένειες')}
     </div>
 
@@ -14582,17 +14611,17 @@ V.fees=()=>{
       ${lpNo.length?`<div class="dim" style="font-size:12.5px;margin-top:10px">
       <b style="color:var(--bad)">${lpNo.length} χωρίς Ε.Δ. για το ${esc(YEAR)}.</b>
       Αν οι εγγραφές ανοίξουν πριν εκδοθούν οι εντολές, τα παιδιά τους χρεώνονται πλήρη τιμή —
-      χαμένα <b>${eur(lpNo.reduce((s,x)=>s+x.kids.length*34.5,0))}</b>.
+      χαμένα <b>${eurPalio(lpNo.reduce((s,x)=>s+x.kids.length*34.5,0))}</b>.
       Η εγκύκλιος 2025/271 §3 ζητά email στο <code>administration@cyprusscouts.org</code> για κατά προτεραιότητα αξιολόγηση.</div>`:''}
       </div>`:''}
 
-    ${over.length?`<div class="sec"><h3>Πλήρωσαν παραπάνω</h3><span class="n">${eur(sum(over,f=>f.d))}</span></div>
+    ${over.length?`<div class="sec"><h3>Πλήρωσαν παραπάνω</h3><span class="n">${eurPalio(sum(over,f=>f.d))}</span></div>
       <div class="card pad"><div class="dim" style="font-size:12.5px;margin-bottom:8px">
       Σχεδόν πάντα το ίδιο: <b>δεν εφαρμόστηκε η μειωμένη τιμή παιδιού βαθμοφόρου</b> (€15,50).
       Η εγκύκλιος 2025/271 §3 ζητά email στο <code>administration@cyprusscouts.org</code> με τα στοιχεία των βαθμοφόρων-γονέων.</div></div>
       <div class="card" style="overflow:auto"><table><tbody>${over.map(famRow).join('')}</tbody></table></div>`:''}
 
-    ${under.length?`<div class="sec"><h3>Πλήρωσαν λιγότερα</h3><span class="n">${eur(Math.abs(sum(under,f=>f.d)))}</span></div>
+    ${under.length?`<div class="sec"><h3>Πλήρωσαν λιγότερα</h3><span class="n">${eurPalio(Math.abs(sum(under,f=>f.d)))}</span></div>
       <div class="card pad"><div class="dim" style="font-size:12.5px;margin-bottom:8px">
       Είτε λείπει καταγραφή πληρωμής, είτε το e-Scouts μέτρησε αδελφό <b>άλλου Συστήματος</b> —
       η έκπτωση αδελφού είναι παγκύπρια, όχι ανά Σύστημα. <b>Δεν είναι αυτόματα λάθος.</b></div></div>
@@ -14603,22 +14632,22 @@ V.fees=()=>{
       <thead><tr><th>Βαθμίδα</th><th style="text-align:right">Πλήθος</th><th style="text-align:right">Ανά άτομο</th><th style="text-align:right">Σύνολο</th><th class="hide-s">Τρόπος πληρωμής</th></tr></thead>
       <tbody>${sched.map(f=>{const a=byTier[f.tier]||[];
         return `<tr><td>${esc(f.label)}</td><td style="text-align:right">${a.length}</td>
-        <td style="text-align:right">${eur(f.total)}</td><td style="text-align:right">${eur(a.length*Number(f.total))}</td>
+        <td style="text-align:right">${eurPalio(f.total)}</td><td style="text-align:right">${eurPalio(a.length*Number(f.total))}</td>
         <td class="hide-s dim">${f.tier==='bathmoforos'?'JCC Gateway — κάρτα Συστήματος':'JCC Portal — σύνδεσμος στον γονέα'}</td></tr>`}).join('')}
-        <tr><td colspan="3"><b>Σύνολο</b></td><td style="text-align:right"><b>${eur(due)}</b></td><td class="hide-s"></td></tr>
+        <tr><td colspan="3"><b>Σύνολο</b></td><td style="text-align:right"><b>${eurPalio(due)}</b></td><td class="hide-s"></td></tr>
       </tbody></table></div>
 
     <div class="sec"><h3>Πού πάει το κάθε ευρώ</h3></div>
     <div class="card" style="overflow:auto"><table>
       <thead><tr><th>Βαθμίδα</th><th style="text-align:right">Σύστημα</th><th style="text-align:right">Ε.Π.Ε.</th><th style="text-align:right">Σ.Π.Κ.</th><th style="text-align:right">Ανάπτυξη</th><th style="text-align:right">Ασφάλεια</th><th style="text-align:right">Σύνολο</th></tr></thead>
       <tbody>${sched.map(f=>`<tr><td>${esc(f.label)}</td>
-        <td style="text-align:right">${eur(f.systima)}</td><td style="text-align:right">${eur(f.epe)}</td>
-        <td style="text-align:right">${eur(f.spk)}</td><td style="text-align:right">${eur(f.anaptyxi)}</td>
-        <td style="text-align:right">${eur(f.asfaleia)}</td><td style="text-align:right"><b>${eur(f.total)}</b></td></tr>`).join('')}
+        <td style="text-align:right">${eurPalio(f.systima)}</td><td style="text-align:right">${eurPalio(f.epe)}</td>
+        <td style="text-align:right">${eurPalio(f.spk)}</td><td style="text-align:right">${eurPalio(f.anaptyxi)}</td>
+        <td style="text-align:right">${eurPalio(f.asfaleia)}</td><td style="text-align:right"><b>${eurPalio(f.total)}</b></td></tr>`).join('')}
       </tbody></table></div>
     <div class="card pad"><div class="dim" style="font-size:12.5px">
       Το μερίδιο <b>Συστήματος (€5 ανά εγγραφή)</b> επιστρέφεται στον λογαριασμό της Προσκοπικής Επιτροπής —
-      γι' αυτό το Σ.Π.Κ. ζητά πιστοποιητικό IBAN. Φέτος: <b>${eur(toSyst)}</b> προς το 76ο.</div></div>
+      γι' αυτό το Σ.Π.Κ. ζητά πιστοποιητικό IBAN. Φέτος: <b>${eurPalio(toSyst)}</b> προς το 76ο.</div></div>
 
     ${unpaid.length?`<div class="sec"><h3>Χωρίς καταγεγραμμένη πληρωμή</h3><span class="n">${unpaid.length}</span></div>
       <div class="card pad"><div class="dim" style="font-size:12.5px;margin-bottom:8px">
