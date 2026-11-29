@@ -329,6 +329,9 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--badbg)}
 .drw.on{display:block}
 .drw .bg{position:absolute;inset:0;background:rgba(10,14,19,.42);backdrop-filter:blur(2px)}
 .drw .pnl{position:absolute;right:0;top:0;bottom:0;width:min(430px,100%);background:var(--card);border-left:1px solid var(--line2);overflow-y:auto;animation:sl .18s ease}
+.drw .pnl:has(.se-mid){inset:0;margin:auto;height:fit-content;max-height:calc(100% - 24px);width:min(640px,calc(100% - 24px));border:1px solid var(--line2);border-radius:16px}
+.se-drop{display:block;padding:22px 12px;margin-bottom:8px;text-align:center;font-weight:600;border:2px dashed var(--line2);border-radius:14px;cursor:pointer}
+.se-drop.on{border-color:var(--acc);background:var(--accbg)}
 @keyframes sl{from{transform:translateX(24px);opacity:.4}}
 .dhead{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:15px 18px;display:flex;gap:10px;align-items:flex-start;z-index:2}
 .dsec{padding:14px 18px;border-bottom:1px solid var(--line)}
@@ -1883,7 +1886,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-11-30 00:19'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-11-30 00:40'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -28309,9 +28312,20 @@ function seMedPills(x){
   const pill=(n,l,w)=>n?`<span class="pill"${w?' style="background:var(--warnbg);border-color:transparent;color:var(--warn)"':''}>${n} ${l}</span>`:'';
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${[
     pill(x.paidia,t('παιδιά')), pill(x.new,t('νέα')), pill(x.updates,t('ενημερώσεις')), pill(x.fields,t('πεδία')),
-    pill(x.sygkrousi,t('συγκρούσεις'),1), pill(x.xoris_evrimata,t('χωρίς ευρήματα')), pill(x.diples_symmetoxes,t('διπλές συμμετοχές'),1),
+    seSygPill(x.sygkrousi), pill(x.xoris_evrimata,t('χωρίς ευρήματα')), pill(x.diples_symmetoxes,t('διπλές συμμετοχές'),1),
     pill(x.xoris_imerominia,t('χωρίς ημερομηνία'),1), pill(x.neoteri_dilosi,t('με νεότερη δήλωση')), pill(x.anairiasta,t('ακυρωμένες'))].join('')}</div>`;
 }
+const seSygPill=n=>n?`<button type="button" class="pill" data-sesyg="1" aria-pressed="false" style="background:var(--warnbg);border-color:transparent;color:var(--warn);cursor:pointer">${n} ${t('συγκρούσεις')}</button>`:'';
+function seMedRows(x,only){
+  const KAT={neo:t('νέο'),enimerosi:t('ενημέρωση'),diplo:t('διπλή συμμετοχή'),anairiasto:t('ακυρωμένη'),xoris_imerominia:t('χωρίς ημερομηνία'),neoteri:t('υπάρχει νεότερη')};
+  const L=(x&&x.lista||[]).filter(r=>!only||r.sygkrousi>0);
+  if(!L.length)return `<div class="dim" style="font-size:12.5px;padding:6px 0">${esc(only?t('Καμία σύγκρουση σε αυτή την εισαγωγή.'):t('Καμία γραμμή.'))}</div>`;
+  return L.map(r=>{ const p=(D.bh||[]).find(b=>b.id===r.person_id), n=+r.sygkrousi||0;
+    const syg=n?`<span style="color:var(--warn);font-weight:600;font-size:12.5px"> · ${esc(t('σύγκρουση'))} · ${n} ${esc(plu(n,t('πεδίο'),t('πεδία')))}</span>`:'';
+    return `<div class="kv"><b style="flex:1">${p?esc(nm(p)):esc(t('(χωρίς πρόσωπο)'))}</b><span class="dim" style="font-size:11px">Entry ${esc(String(r.entry))} · ${KAT[r.katastasi]||''}${r.pedia!=null?' · '+r.pedia+' '+t('πεδία'):''}${r.xoris_evrimata?' · '+t('χωρίς ευρήματα'):''}</span>${syg}</div>`; }).join(''); }
+function seSygBind(x){
+  const b=document.querySelector('[data-sesyg]'), box=$('seMedRows'); if(!b||!box)return; let only=false;
+  b.onclick=()=>{ only=!only; b.setAttribute('aria-pressed',only?'true':'false'); box.innerHTML=seMedRows(x,only); }; }
 const SE_MED_WHY=['anairiasta','diples_symmetoxes','xoris_imerominia','neoteri_dilosi'];
 function seMedSum(x){
   const n=v=>(Number.isInteger(v)&&v>=0)?v:0, o=x&&typeof x==='object'?x:{};
@@ -28334,28 +28348,65 @@ function seMedHTML(x){
   if(!x)return '';
   const head=`<div class="sec"><h3 style="font-size:13.5px">${t('Ιατρικά από τη φόρμα — προεπισκόπηση (χωρίς τιμές)')}</h3></div>`;
   if(x.idi)return head+`<div class="dim" style="font-size:12.5px;margin-bottom:8px">${t('Αυτό το αρχείο έχει ήδη καταχωριστεί — τα ιατρικά δεν ξαναγράφονται.')}</div>`;
-  const KAT={neo:t('νέο'),enimerosi:t('ενημέρωση'),diplo:t('διπλή συμμετοχή'),anairiasto:t('ακυρωμένη'),xoris_imerominia:t('χωρίς ημερομηνία'),neoteri:t('υπάρχει νεότερη')};
-  const rows=(x.lista||[]).map(r=>{ const p=(D.bh||[]).find(b=>b.id===r.person_id);
-    return `<div class="kv"><b style="flex:1">${p?esc(nm(p)):esc(t('(χωρίς πρόσωπο)'))}</b><span class="dim" style="font-size:11px">Entry ${esc(String(r.entry))} · ${KAT[r.katastasi]||''}${r.pedia!=null?' · '+r.pedia+' '+t('πεδία'):''}${r.sygkrousi?' · '+t('σύγκρουση'):''}${r.xoris_evrimata?' · '+t('χωρίς ευρήματα'):''}</span></div>`; }).join('');
-  return head+seMedTriptych(x)+seMedPills(x)+`<div style="max-height:200px;overflow:auto;margin-bottom:8px">${rows}</div>`;
+  return head+seMedTriptych(x)+seMedPills(x)+`<div id="seMedRows" style="max-height:240px;overflow:auto;margin-bottom:8px">${seMedRows(x,false)}</div>`;
 }
-function seMedDoneShow(x){
+function seMedDoneShow(x,prev){
   const box=$('seRes'); if(!box)return;
   box.innerHTML=`<div role="status" style="padding:10px 12px;border-radius:10px;background:var(--okbg);color:var(--ok);font-weight:600;margin-bottom:10px">${t('Τα ιατρικά γράφτηκαν από τη βάση.')}</div>`
     +seMedTriptych(x)+seMedPills(x)
+    +`<div id="seMedRows" style="max-height:240px;overflow:auto;margin-bottom:8px">${seMedRows((x.lista&&x.lista.length)?x:(prev||x),false)}</div>`
     +(isAdminUI()&&x.ektelesi?`<button class="btn sm" id="seMedRev" data-ekt="${esc(String(x.ektelesi))}">${t('Επαναφορά εκτέλεσης')}</button><div id="seMedRevOut" class="dim" style="font-size:12.5px;margin-top:8px"></div>`:'')
     +`<div style="margin-top:10px"><button class="btn gh sm" onclick="document.getElementById('drw').classList.remove('on')">${t('Κλείσιμο')}</button></div>`;
+  seSygBind((x.lista&&x.lista.length)?x:(prev||x));
   const b=$('seMedRev'); if(b)b.onclick=async()=>{
     if(!await uiAsk(t('Να επανέλθουν τα ιατρικά αυτής της εκτέλεσης; Ό,τι άλλαξε στο μεταξύ δεν πατιέται.')))return;
     const r=await seMedRevert(Number(b.dataset.ekt)); const o=$('seMedRevOut'); if(!o)return;
     o.textContent=r.err?seMedErr(r.err):t('Επανήλθαν')+' '+(r.ok.gyrisan||0)+' · '+t('σβήστηκαν')+' '+(r.ok.svistikan||0)+' · '+t('άλλαξαν στο μεταξύ και δεν πατήθηκαν')+' '+(r.ok.allaxan_sto_metaxy||0); };
 }
+const seNrm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const seDig=v=>String(v||'').replace(/\D/g,'').slice(-8);
+function seCands(r,eid){
+  const sur=seNrm(r.last), rph=(r.contacts||[]).map(c=>seDig(c.phone)).filter(x=>x.length>=8);
+  const ph=pid=>{ const ids=new Set([pid].concat((D.cl||[]).filter(c=>c.member_id===pid&&!c.valid_to).map(c=>c.carer_id)));
+    return (D.phn||[]).filter(x=>ids.has(x.person_id)).map(x=>seDig(x.number)); };
+  const L=(D.pa||[]).filter(a=>a.event_id===eid&&!a.is_staff&&a.qf_entry==null).map(a=>{
+    const p=(D.bh||[]).find(b=>b.id===a.person_id); if(!p)return null;
+    const why=rph.length&&ph(p.id).some(x=>rph.includes(x))?t('τηλέφωνο γονέα'):(sur&&seNrm(p.last_name)===sur?t('επώνυμο'):'');
+    return {p,pa:a,why}; }).filter(Boolean);
+  const w=c=>c.why===t('τηλέφωνο γονέα')?0:c.why?1:2;
+  return L.sort((a,b)=>w(a)-w(b)||sortByName(a.p,b.p)); }
+function seManualHTML(res,eid){
+  const no=res.filter(r=>!r.m); if(!no.length)return '';
+  const row=r=>{ const i=res.indexOf(r), nmr=r.name||((r.last||'')+' '+(r.first||'')).trim();
+    return `<div class="kv" style="flex-wrap:wrap;gap:6px"><div style="flex:1;min-width:160px"><b>${esc(nmr)}</b><div class="dim" style="font-size:11.5px">Entry ${esc(String(r.entry||'—'))} · ${esc(t('δεν βρέθηκε στο μητρώο με αυτό το όνομα'))}</div></div>
+      <select data-seman="${i}" aria-label="${esc(t('Συμμετοχή για'))} ${esc(nmr)}" style="max-width:240px"><option value="" selected>— ${esc(t('παράλειψη'))} —</option>${seCands(r,eid).map(c=>`<option value="${esc(c.p.id)}">${esc(nm(c.p))}${c.why?' · '+esc(c.why):''}</option>`).join('')}</select></div>`; };
+  return `<div class="sec" style="margin-top:9px"><h3 style="font-size:13.5px;color:var(--warn)">${no.length} ${esc(t('χωρίς αντιστοίχιση'))}</h3></div>
+    <div class="dim" style="font-size:12px;margin-bottom:4px">${esc(t('Διάλεξε τη συμμετοχή που τους αντιστοιχεί (μόνο συμμετοχές της δράσης χωρίς αριθμό καταχώρησης). Αν δεν διαλέξεις, δεν γράφεται τίποτα.'))}</div>${no.map(row).join('')}`; }
+function seManPick(res,sel,qfF){
+  const seen=new Set(); let dup=false; const pick=[];
+  Object.keys(sel||{}).forEach(i=>{ const pid=sel[i]; if(!pid||!res[+i])return; if(seen.has(pid))dup=true; seen.add(pid); pick.push(Object.assign({},res[+i],{m:{p:{id:pid}}})); });
+  return {rows:dup?[]:seImportRows(pick,qfF||''),dup}; }
+function seManReport(done,chosen){
+  const ok=chosen.filter(c=>done.some(f=>f.person_id===c.person_id&&f.qf_entry!=null)).length;
+  return {ok,missing:chosen.length-ok}; }
+function seGone(res,eid,qfF){
+  if(!/^\d{1,6}$/.test(String(qfF==null?'':qfF)))return [];
+  const qf=+qfF, here=new Set(res.map(r=>String(r.entry||'')).filter(Boolean));
+  return (D.pa||[]).filter(a=>a.event_id===eid&&!a.is_staff&&a.qf_form===qf&&a.qf_entry!=null&&!here.has(String(a.qf_entry)))
+    .map(a=>({pa:a,p:(D.bh||[]).find(b=>b.id===a.person_id)})); }
+function seGoneHTML(G){
+  if(!G.length)return '';
+  return `<div class="sec" style="margin-top:9px"><h3 style="font-size:13.5px;color:var(--warn)">${G.length} ${esc(plu(G.length,t('συμμετοχή'),t('συμμετοχές')))} ${esc(t('με αριθμό καταχώρησης που λείπει από το CSV'))}</h3></div>
+    <div class="dim" style="font-size:12px;margin-bottom:4px">${esc(t('Ισχύει μόνο αν ανέβασες την πλήρη εξαγωγή της φόρμας. Δεν αφαιρείται τίποτα μόνο του· τίκαρε όσες είναι ακυρώσεις.'))}</div>
+    ${G.map(g=>`<label class="kv" style="cursor:pointer"><input type="checkbox" class="seGone" data-id="${esc(g.pa.id)}" style="width:auto;margin-right:7px"><b style="flex:1">${g.p?esc(nm(g.p)):esc(t('(χωρίς πρόσωπο)'))}</b><span class="dim" style="font-size:11px">Entry ${esc(String(g.pa.qf_entry))}</span></label>`).join('')}`; }
+const seGoneIds=()=>[...document.querySelectorAll('.seGone:checked')].map(x=>x.dataset.id);
 function seImport(eid,pool,after){
   const e=D.ev.find(x=>x.id===eid);
-  $('drwp').innerHTML=`<div class="dhead"><div style="flex:1"><div style="font-size:17px;font-weight:600">Εισαγωγή από Smartespot</div>
+  $('drwp').innerHTML=`<div class="se-mid"></div><div class="dhead"><div style="flex:1"><div style="font-size:17px;font-weight:600">${t('Εισαγωγή από Smartespot')}</div>
       <div class="dim" style="font-size:12.5px">${esc(e.title||'')}</div></div>
       <button class="btn gh sm" onclick="document.getElementById('drw').classList.remove('on')">✕</button></div>
     <div class="dsec"><div class="dim" style="font-size:12.5px;margin-bottom:8px">${t('Από το Quform: Tools → Export entries')} (<code>admin.php?page=quform.tools&amp;sp=export.entries</code>). ${t('Τίκαρε τις στήλες — καμία δεν είναι προεπιλεγμένη, αλλιώς βγαίνει άδειο αρχείο: Επίθετο, Όνομα, Entry ID, Date και ό,τι άλλο θες να περάσει. Ανέβασέ το εδώ ή κόλλησέ το.')}</div>
+      <label id="seDrop" for="seF" class="se-drop">${esc(t('Σύρε εδώ το αρχείο CSV'))}<span class="dim" style="display:block;font-size:12px">${esc(t('ή πάτα για να το διαλέξεις'))}</span></label>
       <input type="file" id="seF" accept=".csv,text/csv" style="margin-bottom:8px">
       <textarea id="seT" rows="4" style="width:100%;font-size:11.5px" placeholder="${esc(t('…ή επικόλληση του CSV'))}"></textarea>
       <button class="btn p sm" id="seGo" style="margin-top:9px">${t('Ανάλυση')}</button></div>
@@ -28381,8 +28432,7 @@ function seImport(eid,pool,after){
       ${ok.map(r=>`<label class="kv" style="cursor:pointer"><input type="checkbox" class="sec2" data-i="${res.indexOf(r)}" checked style="width:auto;margin-right:7px">
         <b style="flex:1">${pn(r.m.p)}</b>
         <span class="dim" style="font-size:11px">${[r.med.allergies?'αλλ.':'',r.med.medication?'φαρμ.':'',r.contacts.length?r.contacts.length+' επαφ.':'',r.amount?r.amount+'€':''].filter(Boolean).join(' · ')||'—'}${r.w.iso?'':' · '+t('χωρίς ημ.')}</span></label>`).join('')}
-      ${no.length?`<div style="margin-top:9px;font-size:12px;color:var(--warn)">${t('Δεν βρέθηκαν στο μητρώο')}</div>
-        ${no.map(r=>`<div class="dim" style="font-size:12.5px;padding:2px 0">${esc(r.name)}</div>`).join('')}`:''}</div>
+      ${seManualHTML(res,eid)}${seGoneHTML(seGone(res,eid,String((($('seQf')||{}).value)||'').trim()))}</div>
       <label style="font-size:12.5px;display:flex;gap:7px;align-items:center;margin-bottom:6px"><input type="checkbox" id="seMed" checked style="width:auto">${t('Ενημέρωση ιατρικών δελτίων')}</label>
       <label style="font-size:12.5px;display:flex;gap:7px;align-items:center;margin-bottom:10px"><input type="checkbox" id="seCt" checked style="width:auto">${t('Προσθήκη επαφών έκτακτης ανάγκης')}</label>
       <button class="btn p" id="seApply" style="width:100%;justify-content:center">${t('Εισαγωγή')}</button>
@@ -28398,21 +28448,29 @@ function seImport(eid,pool,after){
       box.innerHTML='<div class="dim">…</div>';
       const r=await seMedCall(eid,qf,RW,null);
       if(r.err){ MED_ERR=r.err; box.innerHTML=warn(seMedPrevWarn(r.err)); return; }
-      MED={sha:r.ok.sha,qf,x:r.ok}; box.innerHTML=seMedHTML(r.ok); };
+      MED={sha:r.ok.sha,qf,x:r.ok}; box.innerHTML=seMedHTML(r.ok); seSygBind(r.ok); };
     { const c=$('seMed'); if(c)c.onchange=seMedPrev; } seMedPrev();
     $('seApply').onclick=async()=>{
       const pick=[...document.querySelectorAll('.sec2:checked')].map(c=>res[+c.dataset.i]);
-      if(!pick.length)return toast('Τίποτα επιλεγμένο');
+      const manSel={}; document.querySelectorAll('[data-seman]').forEach(x=>{ if(x.value)manSel[x.dataset.seman]=x.value; });
+      const man=seManPick(res,manSel,String((($('seQf')||{}).value)||'').trim());
+      if(man.dup)return toast(t('Το ίδιο πρόσωπο διαλέχτηκε σε δύο γραμμές.'));
+      const goneIds=seGoneIds();
+      if(!pick.length&&!man.rows.length&&!goneIds.length)return toast('Τίποτα επιλεγμένο');
+      if(goneIds.length&&!await uiAsk(t('Να αφαιρεθούν')+' '+goneIds.length+' '+plu(goneIds.length,t('συμμετοχή'),t('συμμετοχές'))+' '+t('από τη δράση; Δεν γυρίζει πίσω.')))return;
       const wantMed=!!($('seMed')||{}).checked;    
       const plan=seMedPlan(wantMed,MED,MED_ERR); let medSkip=plan.skip;    
       const fill=!!(($('seFill')||{}).checked), qfF=String((($('seQf')||{}).value)||'').trim();
-      const rows=seImportRows(pick,qfF);
+      const rows=seImportRows(pick,qfF).concat(man.rows);
       const {data:R,error:rerr}=await sb.rpc('participations_quform_import',{p_event:eid,p_rows:rows,p_fill_only:fill});
       if(rerr)return toast('Σφάλμα: '+rerr.message);
       const up=x=>{ const i=(D.pa||[]).findIndex(y=>y.id===x.id); if(i>=0)Object.assign(D.pa[i],x); else (D.pa=D.pa||[]).push(x); };
       ((R&&R.inserted)||[]).forEach(up); ((R&&R.filled)||[]).forEach(up);
       const n=((R&&R.inserted)||[]).length, nf=((R&&R.filled)||[]).length;
-      const extra=[nf?t('συμπληρώθηκαν ημερομηνίες:')+' '+nf:'', R&&R.nodate?t('χωρίς ημερομηνία:')+' '+R.nodate:'', R&&R.qf_conflict?t('αριθμός καταχώρησης ήδη σε άλλο πρόσωπο:')+' '+R.qf_conflict:''].filter(Boolean).join(' · ');
+      let gone=0, goneErr=0;
+      for(const id of goneIds){ const {error}=await sb.from('participations').delete().eq('id',id); if(error)goneErr++; else{ gone++; D.pa=(D.pa||[]).filter(y=>y.id!==id); } }
+      const mr=man.rows.length?seManReport(((R&&R.filled)||[]).concat((R&&R.inserted)||[]),man.rows):null;
+      const extra=[goneIds.length?t('αφαιρέθηκαν')+': '+gone+(goneErr?' · '+goneErr+' '+t('δεν αφαιρέθηκαν'):''):'', mr?t('αταίριαστα')+': '+mr.ok+' '+t('γράφτηκαν')+(mr.missing?' · '+mr.missing+' '+t('δεν γράφτηκαν (έχουν ήδη ημερομηνία δήλωσης ή άλλο Entry)'):''):'', nf?t('συμπληρώθηκαν ημερομηνίες:')+' '+nf:'', R&&R.nodate?t('χωρίς ημερομηνία:')+' '+R.nodate:'', R&&R.qf_conflict?t('αριθμός καταχώρησης ήδη σε άλλο πρόσωπο:')+' '+R.qf_conflict:''].filter(Boolean).join(' · ');
       if(fill){ saveCache(); toast(extra||t('Τίποτα να συμπληρωθεί')); drw.classList.remove('on'); if(after)after(); return; }
       let medDone=null;    
       if(plan.write){
@@ -28438,14 +28496,21 @@ function seImport(eid,pool,after){
         box.style.cssText='margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--badbg);color:var(--bad);font-weight:600';
         box.textContent=n+' '+t('συμμετοχές')+' · '+t('επαφές ενημερώθηκαν')+'. '+m; const dp=$('drwp'); if(dp)dp.prepend(box);
         toast(m); if(after)after(); return; }
-      if(medDone){ seMedDoneShow(medDone); toast(t('Τα ιατρικά γράφτηκαν')+(extra?' · '+extra:'')); if(after)after(); return; }
+      if(medDone){ seMedDoneShow(medDone,MED&&MED.x); toast(t('Τα ιατρικά γράφτηκαν')+(extra?' · '+extra:'')); if(after)after(); return; }
       toast(n+' '+t('συμμετοχές')+(wantMed&&MED.x.idi?' · '+t('τα ιατρικά του αρχείου είχαν ήδη καταχωριστεί'):'')+' · '+t('επαφές ενημερώθηκαν')+(extra?' · '+extra:''));
       drw.classList.remove('on'); if(after)after();
     };
   };
   $('seGo').onclick=()=>{const t=$('seT').value.trim(); if(t)return run(t); toast('Διάλεξε αρχείο ή κόλλησε CSV')};
-  $('seF').onchange=ev=>{const f=ev.target.files[0]; if(!f)return; const rd=new FileReader(); rd.onload=()=>run(String(rd.result)); rd.readAsText(f,'utf-8')};
+  $('seF').onchange=ev=>{const f=ev.target.files[0]; if(!f)return; seReadFile(f,run)};
+  { const z=$('seDrop'); if(z&&z.addEventListener){
+    ['dragenter','dragover'].forEach(k=>z.addEventListener(k,ev=>{ ev.preventDefault(); z.classList.add('on'); }));
+    z.addEventListener('dragleave',()=>z.classList.remove('on'));
+    z.addEventListener('drop',ev=>{ ev.preventDefault(); z.classList.remove('on'); const f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0]; if(!f)return toast(t('Δεν βρέθηκε αρχείο.')); seReadFile(f,run); }); } }
 }
+function seReadFile(f,run){
+  if(!(/\.csv$/i.test(f.name||'')||/^text\//.test(f.type||'')))return toast(t('Χρειάζεται αρχείο CSV.'));
+  const rd=new FileReader(); rd.onload=()=>run(String(rd.result)); rd.readAsText(f,'utf-8'); }
 
 const sePaid=s=>/^(paid|πληρώθηκε|πληρωμένη|πληρωμένο)$/i.test(String(s||'').trim());
 function seImportRows(pick,qfF){
