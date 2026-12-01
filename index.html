@@ -1908,7 +1908,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-01 16:05'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-01 17:29'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -20747,32 +20747,184 @@ async function yv2Open(id){
     box.append(yv2El('b',{text:f.title||f.code||''}),yv2El('p',{text:yv2Lathos(error)})); return; }
   yv2Draw(box,f,data||[]);
 }
+const YV2_EMAIL_EIDH=['ekdilosi'];    
+const yv2Norm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const YV2_STIL=()=>({pote:t('Ημερομηνία και ώρα'),arithmos:t('Αριθμός δήλωσης'),katastasi:t('Κατάσταση')});
+function yv2Stiles(f){
+  const P=Array.isArray(f&&f.pedia)?f.pedia:[], L=YV2_STIL();
+  return [{id:'pote',label:L.pote,kind:'date'},{id:'arithmos',label:L.arithmos,kind:'text'},{id:'katastasi',label:L.katastasi,kind:'text'}]
+    .concat(P.filter(p=>p&&p.key).map(p=>({id:'p:'+p.key,key:p.key,typos:p.typos,label:p.label||p.key,kind:p.typos==='arithmos'?'num':p.typos==='imerominia'?'date':'text'})));
+}
+function yv2Keimeno(r,c){
+  if(c.id==='pote')return yv2Wra(r.pote);
+  if(c.id==='arithmos')return r.arithmos||'';
+  if(c.id==='katastasi')return yv2Kat(r.katastasi)+(r.dokimi?' · '+t('ΔΟΚΙΜΗ'):'')+(r.elegxos==='pending'?' · '+t('Περιμένει έλεγχο'):'');
+  return yv2Timi((r.apantiseis||{})[c.key]);
+}
+function yv2MeraTimis(r,c){
+  if(c.id==='pote'){ const m=/^(\d\d)\/(\d\d)\/(\d{4})/.exec(yv2Wra(r.pote)); return m?m[3]+'-'+m[2]+'-'+m[1]:''; }
+  const v=String(yv2Keimeno(r,c)||'').trim(); let m=/^(\d{4})-(\d\d)-(\d\d)/.exec(v); if(m)return m[1]+'-'+m[2]+'-'+m[3];
+  m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v); return m?m[3]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0'):'';
+}
+function yv2Kleidi(r,c){
+  if(c.id==='pote'){ const x=Date.parse(r.pote||''); return isNaN(x)?null:x; }
+  if(c.kind==='date'){ const d=yv2MeraTimis(r,c); return d||null; }
+  if(c.kind==='num'){ const x=parseFloat(String(yv2Keimeno(r,c)).replace(',','.')); return isNaN(x)?null:x; }
+  const s=yv2Norm(yv2Keimeno(r,c)).trim(); return s||null;
+}
+function yv2Taxinomisi(rows,C,s){
+  const c=s&&(C||[]).find(x=>x.id===s.id); if(!c)return rows.slice();
+  const d=s.dir<0?-1:1;
+  return rows.map((r,i)=>({r,i,k:yv2Kleidi(r,c)})).sort((a,b)=>{
+    if((a.k==null)!==(b.k==null))return a.k==null?1:-1;           
+    if(a.k==null)return a.i-b.i;
+    const v=typeof a.k==='number'?a.k-b.k:String(a.k).localeCompare(String(b.k),'el',{sensitivity:'base'});
+    return v*d||a.i-b.i; }).map(x=>x.r);
+}
+function yv2Filtra(rows,C,F){
+  F=F||{}; const q=yv2Norm(F.q||'').trim(), col=F.col||{}, apo=F.apo||{}, eos=F.eos||{};
+  const imer=[...new Set(Object.keys(apo).concat(Object.keys(eos)))].filter(id=>apo[id]||eos[id]);
+  return rows.filter(r=>{
+    if(F.kind==='kanonikes'&&r.dokimi)return false;
+    if(F.kind==='dokimi'&&!r.dokimi)return false;
+    if(q&&!(C||[]).some(c=>yv2Norm(yv2Keimeno(r,c)).includes(q)))return false;
+    for(const id of Object.keys(col)){ const v=yv2Norm(col[id]).trim(); if(!v)continue;
+      const c=(C||[]).find(x=>x.id===id); if(c&&!yv2Norm(yv2Keimeno(r,c)).includes(v))return false; }
+    for(const id of imer){ const c=(C||[]).find(x=>x.id===id); if(!c)continue; const m=yv2MeraTimis(r,c);
+      if(!m||(apo[id]&&m<apo[id])||(eos[id]&&m>eos[id]))return false; }
+    return true; });
+}
+function yv2Metakinisi(order,id,dir){
+  const o=order.slice(), i=o.indexOf(id), j=i+(dir<0?-1:1);
+  if(i<0||j<0||j>=o.length)return o; [o[i],o[j]]=[o[j],o[i]]; return o;
+}
+function yv2Emails(rows,pedia){
+  const K=(pedia||[]).filter(p=>p&&p.typos==='email').map(p=>p.key), out=[];
+  rows.forEach(r=>K.forEach(k=>{ const v=String((r.apantiseis||{})[k]||'').trim(); if(v&&!out.includes(v))out.push(v); }));
+  return out;
+}
+const yv2EmailEpitrepetai=f=>YV2_EMAIL_EIDH.includes(f&&f.eidos_fylaxis);
+function yv2RythKey(f){ let u=''; try{ u=(typeof ME!=='undefined'&&ME&&(ME.id||ME.email))||'' }catch(e){} return 'e76:yv2stiles:'+(u||'-')+':'+((f&&f.id)||''); }
+function yv2RythLoad(f){
+  let o=null; try{ o=JSON.parse(localStorage.getItem(yv2RythKey(f))||'null') }catch(e){ o=null }
+  const ok=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
+  return {order:ok(o&&o.order),hide:ok(o&&o.hide)};
+}
+function yv2RythSave(f,st){ try{ localStorage.setItem(yv2RythKey(f),JSON.stringify({order:st.order||[],hide:st.hide||[]})) }catch(e){} }
+function yv2RythTelikes(f,st){
+  const C=yv2Stiles(f), by=new Map(C.map(c=>[c.id,c])), out=[], h=new Set((st&&st.hide)||[]);
+  ((st&&st.order)||[]).forEach(id=>{ if(by.has(id)){ out.push(by.get(id)); by.delete(id); } });
+  by.forEach(c=>out.push(c));
+  return out.map(c=>Object.assign({},c,{hide:h.has(c.id)}));
+}
+function yv2Kat2(f,rows){
+  if(!YV2.st||YV2.st.fid!==f.id){ YV2.st={fid:f.id,C:yv2RythTelikes(f,yv2RythLoad(f)),sort:{id:'pote',dir:-1},F:{q:'',kind:'ola',col:{},apo:{},eos:{}},sel:new Set()}; }
+  const S=YV2.st; S.rows=rows; const ids=new Set(rows.map(r=>r.sub_id)); [...S.sel].forEach(x=>{ if(!ids.has(x))S.sel.delete(x); });
+  return S;
+}
+const yv2Orates=S=>S.C.filter(c=>!c.hide);
+function yv2Grammes(f,monoEpilegmenes){
+  const S=YV2.st; if(!S||S.fid!==f.id)return [];
+  if(monoEpilegmenes)return yv2Taxinomisi(S.rows||[],S.C,S.sort).filter(r=>S.sel.has(r.sub_id));
+  const fl=yv2Taxinomisi(yv2Filtra(S.rows||[],S.C,S.F),S.C,S.sort);
+  return S.sel.size?fl.filter(r=>S.sel.has(r.sub_id)):fl;
+}
 function yv2Draw(box,f,rows){
-  const pedia=Array.isArray(f.pedia)?f.pedia:[], dok=rows.filter(r=>r.dokimi).length;
+  const dok=rows.filter(r=>r.dokimi).length, S=yv2Kat2(f,rows);
   box.textContent='';
   box.append(yv2El('div',{style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px'},
     yv2El('b',{style:'font-size:15px',text:t('Υποβολές')+' · '+(f.title||f.code||'')}),
     yv2El('span',{class:'pill',id:'yv2Plithos',text:(rows.length===1?t('1 υποβολή'):t('{n} υποβολές',{n:rows.length}))+(dok?' · '+(dok===1?t('1 δοκιμαστική'):t('{d} δοκιμαστικές',{d:dok})):'')}),
     yv2El('span',{style:'flex:1'}),
     yv2El('button',{class:'btn gh sm',type:'button',id:'yv2Ref',onclick:()=>yv2Open(f.id)},t('Ανανέωση')),
-    yv2El('button',{class:'btn sm',type:'button',id:'yv2Csv',disabled:!rows.length,onclick:()=>yv2Csv(f,rows)},t('Λήψη CSV')),
+    yv2El('button',{class:'btn sm',type:'button',id:'yv2Csv',disabled:!rows.length,title:t('Οι στήλες, η σειρά και τα φίλτρα που βλέπεις· αν έχεις επιλέξει, μόνο οι επιλεγμένες'),
+      onclick:()=>yv2Csv(f,yv2Grammes(f,false))},t('Λήψη CSV')),
     yv2El('button',{class:'btn gh sm',type:'button',id:'yv2Close',onclick:()=>{ YV2.f=null; box.remove(); }},t('Κλείσιμο'))),
     yv2El('div',{class:'dim',style:'font-size:12px;margin-bottom:8px',
       text:t('Ώρα Κύπρου. Δεν φαίνονται απαντήσεις υγείας. Κάθε προβολή, λήψη και διαγραφή καταγράφεται (ποιος και πότε).')}));
   if(typeof yp2Mount==='function')yp2Mount(box,f);                       
   if(!rows.length){ box.append(yv2El('p',{class:'dim',text:t('Καμία υποβολή ακόμη.')})); return; }
-  const th=x=>yv2El('th',{text:x});
-  box.append(yv2El('div',{style:'overflow:auto'},yv2El('table',{style:'font-size:13px;width:100%'},
-    yv2El('thead',{},yv2El('tr',{},th(t('Ημερομηνία και ώρα')),th(t('Αριθμός δήλωσης')),th(t('Κατάσταση')),pedia.map(p=>th(p.label||p.key)),th(''))),
-    yv2El('tbody',{},rows.map(r=>yv2El('tr',{style:'vertical-align:top'},
-      yv2El('td',{style:'white-space:nowrap',text:yv2Wra(r.pote)}),
-      yv2El('td',{style:'white-space:nowrap'},yv2El('b',{text:r.arithmos||'—'})),
-      yv2El('td',{},yv2Kat(r.katastasi),
-        r.dokimi?yv2El('span',{class:'pill',style:'margin-left:6px;font-size:11px',text:t('ΔΟΚΙΜΗ')}):null,
-        r.elegxos==='pending'?yv2El('div',{class:'dim',style:'font-size:11.5px',text:t('Περιμένει έλεγχο')}):null),
-      pedia.map(p=>yv2El('td',{style:'max-width:260px;overflow-wrap:anywhere',text:yv2Timi((r.apantiseis||{})[p.key])})),
+  const re=()=>yv2Pinakas(f);
+  const sortOpts=[].concat(...S.C.map(c=>[[c.id+':1',c.label+' ↑'],[c.id+':-1',c.label+' ↓']]));
+  const filtraP=yv2El('div',{id:'yv2FiltraP',hidden:true,style:'display:flex;flex-wrap:wrap;gap:6px;margin:6px 0'});
+  const stilesP=yv2El('div',{id:'yv2StilesP',hidden:true,style:'border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0'});
+  const ctl=yv2El('div',{id:'yv2Ctl',style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0'},
+    yv2El('input',{type:'search',id:'yv2Q',value:S.F.q,placeholder:t('Αναζήτηση σε όλες τις στήλες'),'aria-label':t('Αναζήτηση σε όλες τις στήλες'),style:'flex:1 1 220px;min-width:0',
+      oninput:e=>{ S.F.q=e.target.value; re(); }}),
+    yv2El('select',{id:'yv2Eidos','aria-label':t('Ποιες υποβολές'),class:'btn sm',onchange:e=>{ S.F.kind=e.target.value; re(); }},
+      [['ola',t('Όλες')],['kanonikes',t('Κανονικές')],['dokimi',t('ΔΟΚΙΜΗ')]].map(([v,x])=>yv2El('option',{value:v,selected:S.F.kind===v},x))),
+    yv2El('select',{id:'yv2Sort','aria-label':t('Ταξινόμηση'),class:'btn sm',onchange:e=>{ const i=e.target.value.lastIndexOf(':'); S.sort={id:e.target.value.slice(0,i),dir:+e.target.value.slice(i+1)}; re(); }},
+      sortOpts.map(([v,x])=>yv2El('option',{value:v,selected:v===S.sort.id+':'+S.sort.dir},x))),
+    yv2El('button',{class:'btn gh sm',type:'button',id:'yv2FiltraBtn','aria-expanded':'false','aria-controls':'yv2FiltraP',
+      onclick:e=>{ filtraP.hidden=!filtraP.hidden; e.target.setAttribute('aria-expanded',String(!filtraP.hidden)); if(!filtraP.hidden)yv2FiltraDraw(f); }},t('Φίλτρα ανά στήλη')),
+    yv2El('button',{class:'btn gh sm',type:'button',id:'yv2StilesBtn','aria-expanded':'false','aria-controls':'yv2StilesP',
+      onclick:e=>{ stilesP.hidden=!stilesP.hidden; e.target.setAttribute('aria-expanded',String(!stilesP.hidden)); if(!stilesP.hidden)yv2StilesDraw(f); }},t('Στήλες')),
+    yv2El('span',{id:'yv2Meni',class:'dim',style:'font-size:12.5px','aria-live':'polite'}));
+  const selBar=yv2El('div',{id:'yv2SelBar',style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0'},
+    yv2El('label',{style:'display:inline-flex;gap:6px;align-items:center;font-size:13px'},
+      yv2El('input',{type:'checkbox',id:'yv2SelAll','aria-label':t('Επιλογή όλων των φιλτραρισμένων'),onchange:e=>{
+        const fl=yv2Filtra(S.rows,S.C,S.F); fl.forEach(r=>e.target.checked?S.sel.add(r.sub_id):S.sel.delete(r.sub_id)); re(); }}),t('Όλες οι φιλτραρισμένες')),
+    yv2El('b',{id:'yv2SelN',style:'font-size:13px'}),
+    yv2El('button',{class:'btn gh sm',type:'button',id:'yv2CsvSel',onclick:()=>yv2Csv(f,yv2Grammes(f,true))},t('Λήψη CSV επιλεγμένων')),
+    yv2EmailEpitrepetai(f)?yv2El('button',{class:'btn gh sm',type:'button',id:'yv2Emails',onclick:()=>yv2AntigrafiEmails(f)},t('Αντιγραφή emails')):null,
+    yv2EmailEpitrepetai(f)?yv2El('label',{style:'display:inline-flex;gap:6px;align-items:center;font-size:13px'},
+      yv2El('input',{type:'checkbox',id:'yv2Mono',checked:!!S.mono,onchange:e=>{ S.mono=e.target.checked; }}),t('CSV: μόνο όνομα + email')):null,
+    yv2El('button',{class:'btn gh sm',type:'button',id:'yv2DelSel',style:'color:var(--bad)',onclick:()=>yv2SviseEpilegmenes(f,yv2Grammes(f,true))},t('Διαγραφή επιλεγμένων')),
+    yv2El('button',{class:'btn gh sm',type:'button',id:'yv2SelClr',onclick:()=>{ S.sel.clear(); re(); }},t('Καθαρισμός επιλογής')));
+  box.append(ctl,filtraP,stilesP,selBar,yv2El('div',{id:'yv2Tbl',style:'overflow:auto'}));
+  re();
+  if(typeof yx2Elegxos==='function')yx2Elegxos().then(y=>{ if(y&&YV2.st===S)re(); });    
+}
+function yv2FiltraDraw(f){
+  const S=YV2.st, P=document.getElementById('yv2FiltraP'); if(!S||!P)return; P.textContent='';
+  yv2Orates(S).forEach(c=>{
+    if(c.kind==='date')P.append(yv2El('span',{style:'display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12.5px;flex:1 1 100%;min-width:0'},c.label,
+      yv2El('input',{type:'date',value:S.F.apo[c.id]||'','aria-label':t('{c}: από',{c:c.label}),style:'flex:1 1 130px;min-width:0',onchange:e=>{ S.F.apo[c.id]=e.target.value; yv2Pinakas(f); }}),
+      yv2El('input',{type:'date',value:S.F.eos[c.id]||'','aria-label':t('{c}: έως',{c:c.label}),style:'flex:1 1 130px;min-width:0',onchange:e=>{ S.F.eos[c.id]=e.target.value; yv2Pinakas(f); }})));
+    else P.append(yv2El('input',{type:'search',value:S.F.col[c.id]||'',placeholder:c.label,'aria-label':t('Φίλτρο: {c}',{c:c.label}),style:'flex:1 1 140px;min-width:0',
+      oninput:e=>{ S.F.col[c.id]=e.target.value; yv2Pinakas(f); }}));
+  });
+  P.append(yv2El('button',{class:'btn gh sm',type:'button',onclick:()=>{ S.F.col={}; S.F.apo={}; S.F.eos={}; yv2FiltraDraw(f); yv2Pinakas(f); }},t('Καθαρισμός φίλτρων')));
+}
+function yv2StilesDraw(f){
+  const S=YV2.st, P=document.getElementById('yv2StilesP'); if(!S||!P)return; P.textContent='';
+  const save=()=>{ yv2RythSave(f,{order:S.C.map(c=>c.id),hide:S.C.filter(c=>c.hide).map(c=>c.id)}); yv2StilesDraw(f); yv2Pinakas(f); };
+  const ids=S.C.map(c=>c.id);
+  P.append(yv2El('div',{class:'dim',style:'font-size:12px;margin-bottom:6px',text:t('Ποιες στήλες φαίνονται και με ποια σειρά. Μένει σε αυτή τη συσκευή, για εσένα και αυτή τη φόρμα.')}));
+  S.C.forEach((c,i)=>P.append(yv2El('div',{style:'display:flex;gap:6px;align-items:center;margin:2px 0'},
+    yv2El('label',{style:'flex:1;display:inline-flex;gap:6px;align-items:center;min-width:0;overflow-wrap:anywhere'},
+      yv2El('input',{type:'checkbox',checked:!c.hide,onchange:e=>{ c.hide=!e.target.checked; if(!S.C.some(x=>!x.hide))c.hide=false; save(); }}),c.label),
+    yv2El('button',{class:'btn gh sm',type:'button',disabled:i===0,'aria-label':t('Μετακίνηση αριστερά: {c}',{c:c.label}),onclick:()=>{ const o=yv2Metakinisi(ids,c.id,-1); S.C=o.map(id=>S.C.find(x=>x.id===id)); save(); }},'←'),
+    yv2El('button',{class:'btn gh sm',type:'button',disabled:i===S.C.length-1,'aria-label':t('Μετακίνηση δεξιά: {c}',{c:c.label}),onclick:()=>{ const o=yv2Metakinisi(ids,c.id,1); S.C=o.map(id=>S.C.find(x=>x.id===id)); save(); }},'→'))));
+  P.append(yv2El('button',{class:'btn gh sm',type:'button',onclick:()=>{ S.C=yv2RythTelikes(f,{order:[],hide:[]}); try{ localStorage.removeItem(yv2RythKey(f)) }catch(e){} yv2StilesDraw(f); yv2Pinakas(f); }},t('Αρχική διάταξη')));
+}
+function yv2Pinakas(f){
+  const S=YV2.st, W=document.getElementById('yv2Tbl'); if(!S||!W)return;
+  const C=yv2Orates(S), fl=yv2Taxinomisi(yv2Filtra(S.rows,S.C,S.F),S.C,S.sort);
+  const n=document.getElementById('yv2Meni'); if(n)n.textContent=t('Παραμένουν {n} από {m}',{n:fl.length,m:S.rows.length});
+  const k=document.getElementById('yv2SelN'); if(k)k.textContent=t('Επιλεγμένες: {n}',{n:S.sel.size});
+  ['yv2CsvSel','yv2DelSel','yv2SelClr','yv2Emails'].forEach(id=>{ const b=document.getElementById(id); if(b)b.disabled=!S.sel.size||YV2.busy; });
+  const all=document.getElementById('yv2SelAll'); if(all){ const on=fl.filter(r=>S.sel.has(r.sub_id)).length; all.checked=!!fl.length&&on===fl.length; all.indeterminate=on>0&&on<fl.length; }
+  const so=document.getElementById('yv2Sort'); if(so)so.value=S.sort.id+':'+S.sort.dir;
+  const th=c=>{ const on=S.sort.id===c.id, dir=on?S.sort.dir:0;
+    return yv2El('th',{'aria-sort':on?(dir>0?'ascending':'descending'):'none'},
+      yv2El('button',{type:'button',class:'btn gh sm',style:'padding:2px 4px;font-weight:600','data-yv2sort':c.id,
+        onclick:()=>{ S.sort={id:c.id,dir:on?-S.sort.dir:1}; yv2Pinakas(f); }},c.label+(on?(dir>0?' ↑':' ↓'):''))); };
+  W.textContent='';
+  if(!fl.length){ W.append(yv2El('p',{class:'dim',text:t('Καμία υποβολή με αυτά τα φίλτρα.')})); return; }
+  W.append(yv2El('table',{style:'font-size:13px;width:100%'},
+    yv2El('thead',{},yv2El('tr',{},yv2El('th',{text:''}),C.map(th),yv2El('th',{text:''}))),
+    yv2El('tbody',{},fl.map(r=>yv2El('tr',{style:'vertical-align:top'},
+      yv2El('td',{},yv2El('input',{type:'checkbox','data-yv2sel':r.sub_id,checked:S.sel.has(r.sub_id),
+        'aria-label':t('Επιλογή της υποβολής {a}',{a:r.arithmos||''}),onchange:e=>{ e.target.checked?S.sel.add(r.sub_id):S.sel.delete(r.sub_id); yv2Pinakas(f); }})),
+      C.map(c=>c.id==='arithmos'?yv2El('td',{style:'white-space:nowrap'},yv2El('b',{text:r.arithmos||'—'}))
+        :c.id==='katastasi'?yv2El('td',{},yv2Kat(r.katastasi),
+          r.dokimi?yv2El('span',{class:'pill',style:'margin-left:6px;font-size:11px',text:t('ΔΟΚΙΜΗ')}):null,
+          r.elegxos==='pending'?yv2El('div',{class:'dim',style:'font-size:11.5px',text:t('Περιμένει έλεγχο')}):null)
+        :yv2El('td',{style:c.id==='pote'?'white-space:nowrap':'max-width:260px;overflow-wrap:anywhere',text:yv2Keimeno(r,c)})),
       yv2El('td',{},yv2El('button',{class:'btn gh sm',type:'button','data-yv2del':r.sub_id,
-        'aria-label':t('Διαγραφή της υποβολής {a}',{a:r.arithmos||''}),onclick:()=>yv2Svise(f,r)},t('Διαγραφή')))))))));
+        'aria-label':t('Διαγραφή της υποβολής {a}',{a:r.arithmos||''}),onclick:()=>yv2Svise(f,r)},t('Διαγραφή')),
+        typeof yx2Koumpi==='function'?yx2Koumpi(f,r):null))))));
 }
 async function yv2Svise(f,r){
   if(YV2.busy)return;
@@ -20790,20 +20942,35 @@ async function yv2Svise(f,r){
 }
 const YV2_OXI_EXAGOGI=['keimeno_makry','email','tilefono'];
 function yv2PediaExagogis(pedia,eidos){
-  return (pedia||[]).filter(p=>p&&(!YV2_OXI_EXAGOGI.includes(p.typos)||(p.typos==='tilefono'&&eidos==='paraggelia')));
+  return (pedia||[]).filter(p=>p&&(!YV2_OXI_EXAGOGI.includes(p.typos)||(p.typos==='tilefono'&&eidos==='paraggelia')
+    ||(p.typos==='email'&&YV2_EMAIL_EIDH.includes(eidos))));        
 }
-function yv2Exagogi(f,rows,poios,simera){
+function yv2Exagogi(f,rows,poios,simera,opts){
   const d30=new Date(Date.parse(simera+'T00:00:00Z')+30*864e5).toISOString().slice(0,10);
   const kod=String((f&&f.code)||'').replace(/[^A-Za-z0-9_-]/g,'')||'forma';
   const head=t('Εξαγωγή')+' '+((f&&(f.title||f.code))||'')+' · '+poios+' · '+simera+' · '+t('Διαγράφεται ως')+' '+d30;
-  return {name:'ypovoles-'+kod+'-diagrafi-'+d30+'.csv', rows:[[head]].concat(yv2CsvRows(yv2PediaExagogis(Array.isArray(f.pedia)?f.pedia:[],f.eidos_fylaxis),rows))};
+  const P=Array.isArray(f.pedia)?f.pedia:[], epitr=yv2PediaExagogis(P,f.eidos_fylaxis);
+  if(!opts||!Array.isArray(opts.cols))return {name:'ypovoles-'+kod+'-diagrafi-'+d30+'.csv', rows:[[head]].concat(yv2CsvRows(epitr,rows))};
+  const ok=new Set(['pote','arithmos','katastasi'].concat(epitr.map(p=>'p:'+p.key),
+    yv2EmailEpitrepetai(f)?P.filter(p=>p&&p.typos==='email').map(p=>'p:'+p.key):[]));
+  const C=yv2Stiles(f), cols=opts.cols.filter(id=>ok.has(id)).map(id=>C.find(c=>c.id===id)).filter(Boolean);
+  const L={pote:t('Ημερομηνία και ώρα (Κύπρος)')};
+  return {name:'ypovoles-'+kod+'-diagrafi-'+d30+'.csv',
+    rows:[[head],cols.map(c=>L[c.id]||c.label)].concat(rows.map(r=>cols.map(c=>yv2Keimeno(r,c))))};
+}
+function yv2EksOpts(f){
+  const S=YV2.st; if(!S||S.fid!==f.id)return undefined;
+  if(S.mono&&yv2EmailEpitrepetai(f)){ const C=yv2Stiles(f), on=C.find(c=>c.key&&/onom|name|ονομ/.test(yv2Norm(c.key+' '+c.label)))||C.find(c=>c.typos==='keimeno');
+    return {cols:[on&&on.id].concat(C.filter(c=>c.typos==='email').map(c=>c.id)).filter(Boolean)}; }
+  return {cols:yv2Orates(S).map(c=>c.id)};
 }
 function yv2Poios(){
   try{ const r=typeof meRec==='function'?meRec():null; if(r)return nm(r); }catch(e){}
   return (typeof isAdminUI==='function'&&isAdminUI())?t('Α.Σ.'):t('υπεύθυνος φόρμας');
 }
 async function yv2Csv(f,rows){
-  const x=yv2Exagogi(f,rows,yv2Poios(),todayISO());
+  if(!rows||!rows.length)return toast(t('Καμία υποβολή για λήψη.'));
+  const x=yv2Exagogi(f,rows,yv2Poios(),todayISO(),yv2EksOpts(f));
   const {error}=await sb.rpc('form_v2_exagogi',{p_catalog:f.id,p_plithos:rows.length});    
   if(error){ console.warn('form_v2_exagogi:',error.code); toast(t('Δεν έγινε η λήψη')+': '+yv2Lathos(error)); return; }
   csvSave(x.rows,x.name);
@@ -20821,6 +20988,28 @@ async function yv2MyMount(){
     yv2El('div',{style:'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px'},
       data.map(f=>yv2El('button',{class:'btn gh sm',type:'button','data-fkopen':f.id,style:'white-space:normal;text-align:left;max-width:100%',
         onclick:()=>fkAnoixe(f.id,'ypovoles')},(f.title||f.code||'')+' · '+t('Υποβολές')+' ('+(Number(f.plithos)||0)+')')))),list);    
+}
+async function yv2SviseEpilegmenes(f,rows){
+  if(YV2.busy||!rows||!rows.length)return;
+  const logos=await dlg({msg:t('Θα σβηστούν {n} δηλώσεις.',{n:rows.length})+'\n\n'
+      +t('Σβήνονται οριστικά, μαζί με το ιστορικό τους. Δεν αναιρείται. Γράψε σύντομα τον λόγο (χωρίς ονόματα).'),
+    input:true, def:rows.every(r=>r.dokimi)?t('Δοκιμαστική υποβολή'):'', ok:t('Διαγραφή {n}',{n:rows.length}), danger:true});
+  if(logos==null)return;                                                  
+  YV2.busy=true; const box=document.getElementById('yv2Box'); if(box)box.querySelectorAll('button').forEach(b=>{ b.disabled=true });
+  let ok=0, bad=0;
+  try{ for(const r of rows){ const {error}=await sb.rpc('form_v2_svise_ypovoli',{p_sub:r.sub_id,p_logos:String(logos).slice(0,200)});
+      if(error){ bad++; console.warn('form_v2_svise_ypovoli:',error.code); } else { ok++; if(YV2.st)YV2.st.sel.delete(r.sub_id); } } }
+  finally{ YV2.busy=false; }
+  toast(t('Σβήστηκαν {n}',{n:ok})+(bad?' · '+t('δεν σβήστηκαν {n}',{n:bad}):''));
+  await yv2Open(f.id);
+}
+async function yv2AntigrafiEmails(f){
+  if(!yv2EmailEpitrepetai(f))return;
+  const rows=yv2Grammes(f,true), em=yv2Emails(rows,Array.isArray(f.pedia)?f.pedia:[]);
+  if(!em.length)return toast(t('Οι επιλεγμένες δεν έχουν email.'));
+  const {error}=await sb.rpc('form_v2_exagogi',{p_catalog:f.id,p_plithos:rows.length});
+  if(error){ toast(t('Δεν έγινε')+': '+yv2Lathos(error)); return; }
+  try{ await navigator.clipboard.writeText(em.join(', ')); toast(t('Αντιγράφηκαν {n} emails',{n:em.length})); }catch(e){ toast(t('Η αντιγραφή δεν επιτράπηκε από τον φυλλομετρητή.')); }
 }
 const YP2={f:null, list:[], arxika:'', busy:false};
 const YP2_MAX=10;
@@ -20910,6 +21099,41 @@ async function yp2Save(sec,f){
     await yp2Mount(document.getElementById('yv2Box'),f,true);         
   }
   else if(document.body.contains(sec))yp2Draw(sec,f);
+}
+const YX2={yparxei:null, elegxos:null};
+function yx2Elegxos(){
+  if(YX2.elegxos)return YX2.elegxos;
+  YX2.elegxos=Promise.resolve().then(()=>sb.rpc('form_v2_allagi_email',{p_sub:null,p_kleidi:null,p_email:null,p_logos:null}))
+    .then(r=>{ const e=r&&r.error, m=String((e&&e.message)||'');
+      YX2.yparxei=!!e&&e.code!=='PGRST202'&&/OXI_PROSVASI|DEN_VRETHIKE/.test(m); return YX2.yparxei; },
+      ()=>{ YX2.yparxei=false; return false; });
+  return YX2.elegxos;
+}
+function yx2Lathos(e){
+  const m=String((e&&e.message)||e||'');
+  if(/MORFI/.test(m))return t('Το email δεν φαίνεται σωστό.');
+  if(/LOGOS/.test(m))return t('Γράψε σύντομα τον λόγο (έως 180 χαρακτήρες).');
+  if(/OXI_EMAIL_PEDIO/.test(m))return t('Αυτό το πεδίο δεν είναι email της φόρμας.');
+  return typeof yv2Lathos==='function'?yv2Lathos(e):t('Δεν έγινε. Δοκίμασε ξανά σε λίγο.');
+}
+function yx2Koumpi(f,r){
+  const P=(Array.isArray(f&&f.pedia)?f.pedia:[]).filter(p=>p&&p.typos==='email');
+  if(YX2.yparxei!==true||!P.length)return null;
+  return yv2El('button',{class:'btn gh sm',type:'button','data-yx2':r.sub_id,'aria-label':t('Αλλαγή email της υποβολής {a}',{a:r.arithmos||''}),
+    onclick:()=>yx2Allagi(f,r,P[0].key)},t('Αλλαγή email'));
+}
+async function yx2Allagi(f,r,kleidi){
+  if(YV2.busy)return;
+  const nea=await dlg({msg:t('Νέο email για την υποβολή {a}',{a:r.arithmos||''}),input:true,def:String((r.apantiseis||{})[kleidi]||''),ok:t('Συνέχεια')});
+  if(nea==null)return;
+  const logos=await dlg({msg:t('Γιατί αλλάζει το email;')+'\n\n'+t('Καταγράφεται ποιος και πότε, χωρίς το παλιό ή το νέο email.'),input:true,ok:t('Αλλαγή email')});
+  if(logos==null)return;
+  YV2.busy=true;
+  try{ const {error}=await sb.rpc('form_v2_allagi_email',{p_sub:r.sub_id,p_kleidi:kleidi,p_email:String(nea).trim(),p_logos:String(logos).slice(0,180)});
+    if(error){ console.warn('form_v2_allagi_email:',error.code); toast(t('Δεν άλλαξε')+': '+yx2Lathos(error)); return; }
+    toast(t('Το email άλλαξε')); }
+  finally{ YV2.busy=false; }
+  await yv2Open(f.id);
 }
 const FORM=Object.freeze({
   flHomeMount:(...a)=>flHomeMount(...a),   
