@@ -1195,6 +1195,12 @@ tr.argrow td{background:var(--bg2)}
   :root[data-nav="mini"] .side::after{display:none}
 }
 @media(min-width:761px) and (prefers-reduced-motion:no-preference){.side{transition:width .22s cubic-bezier(.77,0,.175,1),flex-basis .22s cubic-bezier(.77,0,.175,1)}}
+.nah{display:grid;gap:12px}
+.natiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.nah .btn{border-color:var(--ctl)}
+@media (pointer:coarse){.nah .btn{min-height:44px}}
+.natile{min-height:88px;border:1px dashed var(--ctl);border-radius:var(--r,12px);display:flex;align-items:center;justify-content:center;color:var(--ink2,var(--dim))}
+@media (prefers-reduced-motion:reduce){.nah *{transition:none!important;animation:none!important}}
 :root{--xa-out:cubic-bezier(.32,.72,0,1);--xa-fast:150ms;--xa-move:420ms}
 :root[data-kin="off"] .xa-rain{display:none}
 .xa-rain{position:fixed;inset:0;pointer-events:none;z-index:300;overflow:hidden}
@@ -1619,7 +1625,7 @@ function curScoutYear(d){
   const a=(t.getMonth()+1)>=9 ? y : y-1;
   return a+'-'+String((a+1)%100).padStart(2,'0');
 }
-const PREF_DEF={theme:'auto', size:'s', acc:'blue', look:'76', menu:'c', kin:'on', nav:'full'};    
+const PREF_DEF={theme:'auto', size:'s', acc:'blue', look:'76', menu:'c', kin:'on', nav:'full', home:'old'};    
 let PREFS_JUST='';    
 const LOOK_ATTR={'76':'pyli', katharo:'katharo', prosk:'prosk', xrom:'xrom'};    
 function loadPrefs(){ try{ return {...PREF_DEF, ...JSON.parse(localStorage.getItem('e76:prefs')||'{}')} }
@@ -1908,7 +1914,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-02 11:52'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-02 17:43'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -3751,6 +3757,8 @@ function lookUI(){
       <div class="yfg two yfbr" style="margin-top:8px">${brs}</div></div>
     <div role="group" aria-label="${esc(t('Κινήσεις'))}"><h4>${t('Κινήσεις')}</h4>
       <button class="yfsw" role="switch" aria-checked="${PREFS.kin!=='off'}" data-pref="kin|${PREFS.kin!=='off'?'off':'on'}"><i aria-hidden="true"></i><span>${t('Μικρές κινήσεις και εκπλήξεις')}<small>${t('Τριφυλλάκια, αστέρια, πινέλο. Με «λιγότερη κίνηση» στη συσκευή μένουν ήρεμες.')}</small></span></button></div>
+    ${typeof neaArxikiAllowed==='function'&&neaArxikiAllowed()?`<div role="group" aria-label="${esc(t('Νέα αρχική'))}"><h4>${t('Νέα αρχική')}</h4>
+      <button class="yfsw" role="switch" aria-checked="${PREFS.home==='new'}" data-pref="home|${PREFS.home==='new'?'old':'new'}"><i aria-hidden="true"></i><span>${t('Δοκιμή της νέας αρχικής')}<small>${t('Μόνο εσύ τη βλέπεις, σε αυτή τη συσκευή. Οι οθόνες δεν αλλάζουν.')}</small></span></button></div>`:''}
   </div>`;
 }
 
@@ -30321,6 +30329,25 @@ function cashWire(sid){
     $('cashGrp').style.display=w.checked?'none':'grid'; $('cashOne').style.display=w.checked?'flex':'none'; tot();
   };
 }
+function neaArxikiAllowed(){
+  try{ return !!ME && ME.role==='admin' && !(PA && PA.k==='dev') }catch(e){ return false }
+}
+function neaArxikiOn(){
+  try{ return PREFS.home==='new' && neaArxikiAllowed() && homeRoute()==='dash' }catch(e){ return false }
+}
+function neaArxikiView(){
+  const empty=m=>`<p class="dim" style="margin:6px 0 0;font-size:13px">${esc(m)}</p>`;
+  const tiles=[0,1,2,3].map(()=>`<li class="natile" aria-hidden="true"><span>${esc(t('Έρχεται'))}</span></li>`).join('');
+  $('view').innerHTML=`<div class="nah">
+    <section class="card pad" aria-labelledby="naT"><h2 id="naT" style="font-size:16px;margin:0">${esc(t('Δοκιμή της νέας αρχικής'))}</h2>
+      ${empty(t('Τη βλέπεις μόνο εσύ, σε αυτή τη συσκευή. Όλες οι οθόνες και τα παλιά links δουλεύουν όπως πριν.'))}
+      <div style="margin-top:10px"><button class="btn gh sm" id="naBack">${esc(t('Πίσω στην παλιά αρχική'))}</button></div></section>
+    <section class="card pad" aria-labelledby="naP"><h3 id="naP" style="font-size:15px;margin:0">${esc(t('Εκκρεμούν'))}</h3>${empty(t('Έρχεται στο επόμενο βήμα.'))}</section>
+    <section class="card pad" aria-labelledby="naY"><h3 id="naY" style="font-size:15px;margin:0">${esc(t('Η χρονιά'))}</h3>${empty(t('Έρχεται στο επόμενο βήμα.'))}</section>
+    <ul class="natiles" aria-label="${esc(t('Πλακίδια'))}">${tiles}</ul></div>`;
+  const b=$('naBack'); if(b)b.onclick=()=>{ setPref('home','old'); route('dash') };
+}
+{ const _dash=V.dash; V.dash=function(){ return neaArxikiOn()?neaArxikiView():_dash.apply(this,arguments) }; }
 D.pts=D.pts||[];
 const PTS_SECS=[dv('Αγέλη'),dv('Ομάδα')];            
 const PTS_HATS={[dv('Αγέλη')]:['AAL','YAL'],[dv('Ομάδα')]:['AOP','YOP'],[dv('Κοινότητα')]:['AKA','YKA']};
