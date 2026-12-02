@@ -1908,7 +1908,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-01 21:46'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-02 11:52'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -20851,6 +20851,7 @@ function yv2Draw(box,f,rows){
     yv2El('div',{class:'dim',style:'font-size:12px;margin-bottom:8px',
       text:f.simeiosi||t('Ώρα Κύπρου. Δεν φαίνονται απαντήσεις υγείας. Κάθε προβολή, λήψη και διαγραφή καταγράφεται (ποιος και πότε).')}));
   if(typeof yp2Mount==='function')yp2Mount(box,f);                       
+  if(typeof yd2Mount==='function')yd2Mount(box,f);                       
   if(!rows.length){ box.append(yv2El('p',{class:'dim',text:t('Καμία υποβολή ακόμη.')})); return; }
   const re=()=>yv2Pinakas(f);
   const sortOpts=[].concat(...S.C.map(c=>[[c.id+':1',c.label+' ↑'],[c.id+':-1',c.label+' ↓']]));
@@ -21287,6 +21288,33 @@ function fyStoixeia(f){
   const n=f.n||{};
   return '<div>'+esc(t('{d} από {s} δεσμεύτηκαν · {p} δώρα ήρθαν · {e} ελεύθερες',{d:n.diekdikimena||0,s:n.synolo||0,p:n.paradomena||0,e:n.eleuthera||0}))+'</div>'
     +'<div class="dim" style="margin-top:8px;font-size:12.5px">'+esc(t('Τα Δώρα δεν είναι φόρμα του καταλόγου. Δεσμεύσεις για κάποιον, «το δώρο ήρθε», υπενθυμίσεις και σύνοψη: στην οθόνη Δώρων (Επικοινωνία → Φόρμες).'))+'</div>';
+}
+const yd2Anoixti=f=>!!f&&f.katastasi==='anoikti'&&!(f.closes_on&&String(f.closes_on).slice(0,10)<todayCY());
+function yd2Grammes(data){
+  return (Array.isArray(data)?data:[]).map(r=>({o:String((r&&r.onomateponymo)||'').trim(),abebaio:!!(r&&r.abebaio)})).filter(r=>r.o);
+}
+async function yd2Fere(f){
+  if(!yd2Anoixti(f))return null;                                         
+  try{ const {data,error}=await sb.rpc('form_v2_den_echoun',{p_catalog:f.id});
+    if(error){ console.warn('form_v2_den_echoun:',error.code); return null; }
+    return {lista:yd2Grammes(data)};
+  }catch(e){ return null; }
+}
+function yd2Lista(L){
+  const ab=t('πιθανό ταίριασμα με όνομα — αβέβαιο');
+  return yv2El('details',{id:'yd2Box',style:'border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0 10px'},
+    yv2El('summary',{style:'cursor:pointer;font-weight:600'},t('Δεν έχουν δηλώσει ακόμα')+' ('+L.length+')'),
+    yv2El('div',{class:'dim',style:'font-size:12px;margin:6px 0'},
+      t('Υπενθύμιση μόνο με το χέρι, μία φορά, ατομικά, με ουδέτερο κείμενο, χωρίς αναφορά σε άλλους. Όποιος πει «όχι» δεν ξαναρωτιέται.')+' '
+      +t('Η λίστα υπολογίζεται τώρα και δεν αποθηκεύεται· «αβέβαιο» = υπάρχει δήλωση με παρόμοιο όνομα αλλά άλλο email — ούτε δήλωσε ούτε δεν δήλωσε.')),
+    L.length?yv2El('ul',{style:'margin:4px 0 0 18px;padding:0'},L.map(r=>yv2El('li',{style:'margin:2px 0'},r.o,
+        r.abebaio?yv2El('span',{class:'pill',style:'margin-left:6px;background:var(--warnbg);border-color:transparent;color:var(--warn);font-size:11px'},ab):null)))
+      :yv2El('p',{class:'dim',style:'margin:4px 0 0'},t('Όλοι έχουν δηλώσει.')));
+}
+function yd2Mount(box,f){
+  if(!box||!yd2Anoixti(f))return;
+  const slot=yv2El('div',{'data-yd2slot':'1'}); box.append(slot);       
+  yd2Fere(f).then(x=>{ if(!x||!document.body.contains(slot))return; slot.append(yd2Lista(x.lista)); });
 }
 const FORM=Object.freeze({
   flHomeMount:(...a)=>flHomeMount(...a),   
