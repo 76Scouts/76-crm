@@ -1914,7 +1914,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-03 20:23'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-03 20:50'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -2358,14 +2358,42 @@ if(typeof navigator!=='undefined'&&navigator.serviceWorker&&navigator.serviceWor
     const op=()=>{ if(pid)deepOpenId(pid); };
     go(); if(navigator.onLine){ try{ Promise.resolve(loadAll()).then(go).catch(()=>{}).then(op); }catch(x){ op(); } } else op(); });
 }
+function idleFieldDirty(el){
+  if(!el||el.disabled)return false;
+  const ty=String(el.type||'').toLowerCase(), tag=String(el.tagName||'').toUpperCase();
+  if(['button','submit','reset','hidden','image'].includes(ty))return false;
+  if(ty==='file')return !!(el.files&&el.files.length);
+  if(ty==='checkbox'||ty==='radio')return !!el.checked!==!!el.defaultChecked;
+  if(tag==='SELECT'){ const o=[...(el.options||[])]; if(!o.length)return false;
+    if(el.multiple)return o.some(x=>!!x.selected!==!!x.defaultSelected);
+    let d=-1; o.forEach((x,i)=>{ if(x.defaultSelected)d=i }); return el.selectedIndex!==(d<0?0:d); }
+  if(el.readOnly)return false;
+  return String(el.value??'')!==String(el.defaultValue??'');
+}
+const idleIsSearch=el=>String(el.type||'').toLowerCase()==='search'||/^(Αναζήτηση|Search)/i.test(el.placeholder||'');
+function idleDirty(withSearch){
+  const v=$('view'); if(!v||!v.querySelectorAll)return false;
+  if(v.querySelectorAll('[data-ctediting]').length)return true;
+  return [...v.querySelectorAll('input,textarea,select')].some(el=>idleFieldDirty(el)&&(withSearch||!idleIsSearch(el)));
+}
+const IDLE_KEEP=['efolder'];
+let IDLE_HOLD=null;    
+function idleHolds(){
+  if(!IDLE_HOLD)return false;
+  if(IDLE_HOLD!==ROUTE||!idleDirty(true)){ IDLE_HOLD=null; return false; }
+  return true;
+}
 function idleReset(){
   const home=homeRoute();
+  const keep=ROUTE!==home&&(IDLE_KEEP.includes(ROUTE)||idleDirty(false));
   const dw=$('drw'), drawerOpen=!!(dw&&dw.classList.contains('on'));
   if(dw)dw.classList.remove('on'); OPENPID=null;
   try{ closeSide() }catch(e){}
   try{ const pl=$('pal'); if(pl)pl.classList.remove('on') }catch(e){}
-  const moved=ROUTE!==home||drawerOpen;
-  if(moved){ route(home); try{window.scrollTo(0,0)}catch(e){} SWALLOW_UNTIL=Date.now()+800; }
+  const moved=keep?drawerOpen:(ROUTE!==home||drawerOpen);
+  if(keep)IDLE_HOLD=ROUTE;
+  else if(moved){ route(home); try{window.scrollTo(0,0)}catch(e){} }
+  if(moved)SWALLOW_UNTIL=Date.now()+800;
   if(navigator.onLine){ try{ Promise.resolve(loadAll()).then(()=>stayQ()).catch(()=>{}) }catch(e){} }
   return moved;
 }
@@ -2599,7 +2627,7 @@ async function loadStubs(){
     if(ME.role==='patrol_leader'){ const {data,error}=await sb.rpc('my_patrol_roster'); if(!error)XSTUB.pat=data||[]; }
     if(['section_head','section_assistant','commissioner'].includes(ME.role)){ const {data,error}=await sb.rpc('system_staff'); if(!error)XSTUB.sys=data||[]; }
   }catch(e){ return }
-  mergeStubs(); if(typeof LOADED!=='undefined'&&LOADED&&ROUTE)stay();
+  mergeStubs(); if(typeof LOADED!=='undefined'&&LOADED&&ROUTE&&!idleHolds())stay();    
 }
 function mergeStubs(){
   if(!D.bh||!D.my)return;
@@ -3918,7 +3946,7 @@ function stayQ(){
   const go=()=>{
     if(TOUCHING||Date.now()-LAST_SCROLL<350){ STAYQ_T=setTimeout(go,250); return; }
     STAYQ_T=null;
-    if(LOADED&&ROUTE&&!document.querySelector('#view [data-ctediting]'))stay();
+    if(LOADED&&ROUTE&&!document.querySelector('#view [data-ctediting]')&&!idleHolds())stay();    
   };
   STAYQ_T=setTimeout(go,120);
 }
