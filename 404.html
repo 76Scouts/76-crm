@@ -1660,7 +1660,7 @@ const FAKE_PH0=['99123456','99112233','99001122','99000076','99007600'];
 const fakePhList=()=>{ try{ const r=(D.st||[]).find(x=>x.k==='fake_phones'); if(r&&Array.isArray(r.v))return r.v.map(String) }catch(e){} return FAKE_PH0 };
 const fakePh=p=>{ const d=String(p||'').replace(/\D/g,'').slice(-8); return d.length===8&&(/^(\d)\1{7}$/.test(d)||fakePhList().includes(d)) };
 const realPh=p=>p&&!fakePh(p)?p:'';
-const fphone=p=>{if(!p)return'';const d=String(p).replace(/\D/g,'');const f=d.length===8?d.replace(/(\d{2})(\d{3})(\d{3})/,'$1 $2 $3'):p;return fakePh(p)?f+' · '+t('εικονικό'):f;};
+const fphone=p=>{if(!p)return'';const d=String(p).replace(/\D/g,'');const f=d.length===8?d.replace(/(\d{2})(\d{3})(\d{3})/,'$1 $2 $3'):String(p).replace(/[^\d+\s()\-.\/]/g,'');return fakePh(p)?f+' · '+t('εικονικό'):f;};
 const SC=new Proxy({},{get:(_,k)=>(typeof k==='string'&&k in SECFALLBACK)?SECCOLOR[k]:undefined});
 const SECFALLBACK={'Αγέλη':'#ffd000','Ομάδα':'#b3924f','Κοινότητα':'#1f6fb4','Δίκτυο':'#7f52c4','Μικρή Αγέλη':'#7cc4ec','Σύστημα':'#48515f','Εφορεία':'#48515f','Γονείς':'#6b7280'};
 function onColor(c){
@@ -1914,7 +1914,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-03 19:17'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-03 20:23'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -5133,8 +5133,8 @@ const initialsOf=p=>((p.first_name||' ')[0]+(p.last_name||' ')[0]).toUpperCase()
 const photoOf=p=>((D.pph||[]).find(x=>x.person_id===(p&&p.id))||{}).path||'';
 function avatar(p,size,editable){
   const s=size||34, pp=photoOf(p);
-  const url=/^https?:/.test(pp)?pp:(pp?photoUrl(pp):null);
-  const inner=url?`<img class="ava" src="${url}" width="${s}" height="${s}" alt="">`
+  const url=pp&&!/^https?:/i.test(pp)?photoUrl(pp):null;
+  const inner=url?`<img class="ava" src="${esc(url)}" width="${s}" height="${s}" alt="">`
     :`<span class="avaph"${pp&&!/^https?:/.test(pp)?` data-ph="${esc(pp)}"`:''} style="width:${s}px;height:${s}px;font-size:${Math.round(s*.36)}px">${esc(initialsOf(p))}</span>`;
   return editable?`<span class="avawrap" id="avaBtn" title="Αλλαγή φωτογραφίας">${inner}<span class="avaedit">✎</span></span>`:inner;
 }
