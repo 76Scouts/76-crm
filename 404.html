@@ -1914,7 +1914,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-03 20:50'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-05 11:59'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -27163,17 +27163,36 @@ async function apCrop(f){
   });
 }
 const apB64=b=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]||''); r.onerror=rej; r.readAsDataURL(b); });
+const AP_DONE=new Set(), apSig=f=>[f.name,f.size,f.lastModified].join('|');
+async function apPre(inp){
+  const src=[...(inp.files||[])]; if(!src.length||typeof DataTransfer==='undefined') return;
+  try{ const dt=new DataTransfer();
+    for(const f of src){ if(AP_DONE.has(apSig(f))){ dt.items.add(f); continue; }
+      const b=await apCrop(f); if(!b) continue;
+      const g=(b===f)?f:new File([b],(f.name||'apodeixi').replace(/\.[^.]+$/,'')+'.jpg',{type:b.type||'image/jpeg',lastModified:Date.now()});
+      AP_DONE.add(apSig(g)); dt.items.add(g); }
+    inp.files=dt.files; }catch(x){}
+}
+async function apPut(e,b,name,f){
+  if((b.size||0)>AP_MAXB){ await uiNote(t('Το «{n}» είναι {x} MB — το όριο είναι 4 MB. Αν είναι PDF, βγάλε καλύτερα φωτογραφία της απόδειξης.',{n:(f&&f.name)||'',x:(b.size/1048576).toFixed(1).replace('.',',')})); return ''; }
+  const mime=b.type||(f&&f.type)||'image/jpeg';
+  const {data,error}=await fnInvoke('action-sheet',{body:{op:'rcpt_up', event_id:e.id, b64:await apB64(b), mime, name}});
+  if(error||!data||!data.ok){ await uiNote(t('Η φωτογραφία δεν ανέβηκε στο Drive: {x}',{x:(data&&data.error)||(error&&error.message)||''})); return ''; }
+  return 'drive:'+data.file_id;
+}
 async function apUpload(e,files,name){
   const out=[];
   for(const f of [...(files||[])]){
-    const b=await apCrop(f); if(!b) continue;
-    if((b.size||0)>AP_MAXB){ await uiNote(t('Το «{n}» είναι {x} MB — το όριο είναι 4 MB. Αν είναι PDF, βγάλε καλύτερα φωτογραφία της απόδειξης.',{n:f.name||'',x:(b.size/1048576).toFixed(1).replace('.',',')})); continue; }
-    const mime=b.type||f.type||'image/jpeg';
-    const {data,error}=await fnInvoke('action-sheet',{body:{op:'rcpt_up', event_id:e.id, b64:await apB64(b), mime, name}});
-    if(error||!data||!data.ok){ await uiNote(t('Η φωτογραφία δεν ανέβηκε στο Drive: {x}',{x:(data&&data.error)||(error&&error.message)||''})); continue; }
-    out.push('drive:'+data.file_id);
+    const b=AP_DONE.has(apSig(f))?f:await apCrop(f); if(!b) continue;
+    const r=await apPut(e,b,name,f); if(r) out.push(r);
   }
   return out;
+}
+function apRePhotos(S,ref,nref){
+  const Dv=AP2.derive;
+  for(const x of Dv.expenses(S)) for(const r of Dv.receiptsOf(S,x.id)){ const ph=r.photos||[], k=ph.indexOf(ref);
+    if(k>=0) return {id:r.id, photos:ph.map((p,i)=>i===k?nref:p)}; }
+  return null;
 }
 async function apShow(e,ref){
   const id=String(ref||'').replace(/^drive:/,''); if(!/^[A-Za-z0-9_-]{10,100}$/.test(id)){ if(/^https?:/.test(ref)) window.open(ref,'_blank','noopener'); return; }
@@ -27181,14 +27200,20 @@ async function apShow(e,ref){
   const {data,error}=await fnInvoke('action-sheet',{body:{op:'rcpt_get', event_id:e.id, file_id:id}});
   if(error||!data||!data.ok){ await uiNote(t('Δεν άνοιξε: {x}',{x:(data&&data.error)||(error&&error.message)||''})); return; }
   const src='data:'+(data.mime||'image/jpeg')+';base64,'+data.b64;
+  const X0=APX[e.id], can=!!(X0&&X0.edit&&!X0.st.action.closed&&/^image\//.test(data.mime||'')&&apRePhotos(X0.st,ref,'x'));
   const ov=document.createElement('div'); ov.className='dlg noprint';
   ov.innerHTML=`<div class="dlgbox" role="dialog" aria-modal="true" aria-label="${esc(t('Απόδειξη'))}" style="max-width:min(900px,96vw)">
     ${/pdf/.test(data.mime)?`<iframe src="${src}" style="width:100%;height:70vh;border:0"></iframe>`:`<img src="${src}" alt="${esc(t('Απόδειξη'))}" loading="lazy" decoding="async" style="max-width:100%;max-height:75vh;display:block;margin:auto">`}
-    <div class="dlgb"><a class="btn gh" href="https://drive.google.com/file/d/${esc(id)}/view" target="_blank" rel="noopener">${esc(t('Άνοιγμα στο Drive'))}</a>
+    <div class="dlgb">${can?`<button class="btn gh" data-apedit>✂ ${esc(t('Κόψιμο / ίσιωμα'))}</button>`:''}<a class="btn gh" href="https://drive.google.com/file/d/${esc(id)}/view" target="_blank" rel="noopener">${esc(t('Άνοιγμα στο Drive'))}</a>
     <button class="btn p" data-x>${esc(t('Κλείσιμο'))}</button></div></div>`;
   document.body.appendChild(ov);
   const shut=()=>ov.remove();
   ov.querySelector('[data-x]').onclick=shut; ov.onclick=x=>{ if(x.target===ov)shut() };
+  const ed=ov.querySelector('[data-apedit]'); if(ed) ed.onclick=async()=>{ shut();
+    const bin=atob(data.b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    const f=new File([u],'apodeixi.jpg',{type:data.mime||'image/jpeg'}), b=await apCrop(f); if(!b) return;
+    const nr=await apPut(e,b,t('απόδειξη (ξανακομμένη)'),f); if(!nr) return;
+    const ch=apRePhotos(APX[e.id].st,ref,nr); if(ch) apSend(e,[['receipt.edit',ch]]); };
 }
 
 async function apPay(e,X,ids){
@@ -27442,7 +27467,7 @@ function apProvWire(X){
 }
 function apExpFormWire(e,X){
   const S=X.st, F=APFORM, id=F.id, old=id?S.expenses[id]:null;
-  const cnt=()=>document.querySelectorAll('#apRcs .ap-ph').forEach(i=>i.onchange=()=>{ const s=i.closest('.ap-rc').querySelector('.ap-phn'); if(s) s.textContent=i.files.length?t('{n} νέα',{n:i.files.length}):'' });
+  const cnt=()=>document.querySelectorAll('#apRcs .ap-ph').forEach(i=>i.onchange=async()=>{ await apPre(i); const s=i.closest('.ap-rc').querySelector('.ap-phn'); if(s) s.textContent=i.files.length?t('{n} νέα',{n:i.files.length}):'' });
   const amts=()=>document.querySelectorAll('#apRcs .ap-amt').forEach(i=>i.oninput=()=>apProvRefresh(X));
   cnt(); amts(); apProvWire(X);
   const cs=$('apCS'); if(cs) cs.onchange=()=>{ const n=cs.value==='__new', i=$('apC'); i.style.display=n?'':'none'; if(n) i.focus(); };
@@ -27524,7 +27549,7 @@ function apSubWire(e,X,ro){
     document.querySelectorAll('[data-apre]').forEach(b=>b.onclick=()=>apSend(e,[['submit.decide',{id:b.dataset.apre, status:'pending'}]]));
   }
   const us=$('apUS'); if(!us) return;
-  const fi=$('apUF'); fi.onchange=()=>{ $('apUFn').textContent=fi.files.length?t('{n} αρχεία',{n:fi.files.length}):'' };
+  const fi=$('apUF'); fi.onchange=async()=>{ await apPre(fi); $('apUFn').textContent=fi.files.length?t('{n} αρχεία',{n:fi.files.length}):'' };
   document.querySelectorAll('input[name=apUP]').forEach(r=>r.onchange=()=>{ const o=r.value==='other'&&r.checked, w=$('apUW'); w.style.display=o?'':'none'; if(o) w.focus(); });
   $('apUC').onclick=()=>{ APFORM=null; apRender(e) };
   us.onclick=async()=>{
