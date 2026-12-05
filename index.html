@@ -1201,6 +1201,11 @@ tr.argrow td{background:var(--bg2)}
 @media (pointer:coarse){.nah .btn{min-height:44px}}
 .natile{min-height:88px;border:1px dashed var(--ctl);border-radius:var(--r,12px);display:flex;align-items:center;justify-content:center;color:var(--ink2,var(--dim))}
 @media (prefers-reduced-motion:reduce){.nah *{transition:none!important;animation:none!important}}
+.sidefoot .lbtn{font-size:12.5px;padding:5px 0;color:var(--sidein2)}
+.sidefoot .lbtn:hover{color:var(--sidein);text-decoration-thickness:2px}
+.sidefoot .lbtn:focus-visible,.sidefoot .e76-legal a:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:3px}
+.sidefoot .e76-legal a{font-size:12px;padding:3px 0;display:inline-block}
+@media (pointer:coarse){.sidefoot .lbtn{min-height:44px;padding:12px 4px 12px 0}.sidefoot .e76-legal a{min-height:32px;padding:8px 0}}
 :root{--xa-out:cubic-bezier(.32,.72,0,1);--xa-fast:150ms;--xa-move:420ms}
 :root[data-kin="off"] .xa-rain{display:none}
 .xa-rain{position:fixed;inset:0;pointer-events:none;z-index:300;overflow:hidden}
@@ -1914,7 +1919,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-05 17:38'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-05 19:42'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -2343,9 +2348,41 @@ function homeRoute(){ const k=PA&&PA.k, r=PA&&(PA.role||PA.k);
 function idleCheck(){
   if(document.visibilityState==='hidden')return;
   if(Date.now()-LAST_ACT>IDLE_MS && typeof LOADED!=='undefined' && LOADED){
-    LAST_ACT=Date.now(); return idleReset();
+    idleWarnClose(); IDLE_SLEPT=false; LAST_ACT=Date.now(); return idleReset();
   }
-  LAST_ACT=Date.now();
+  LAST_ACT=Date.now(); IDLE_SLEPT=false;
+  if(IDLE_WARN)return idleWarnClose();    
+}
+const IDLE_WARN_MS=IDLE_MS-30*1000; let IDLE_WARN=null, IDLE_SLEPT=false;
+function idleWarnOpen(n){
+  if(!IDLE_WARN){
+    const ov=document.createElement('div'); ov.className='dlg noprint'; ov.setAttribute('data-idlewarn','1');
+    ov.innerHTML=`<div class="dlgbox" role="alertdialog" aria-modal="true" aria-labelledby="idleWH" aria-describedby="idleWM">
+      <div class="dlgh" id="idleWH">${esc(t('Είσαι ακόμα εδώ;'))}</div>
+      <div class="dlgm" id="idleWM">${esc(t('Λόγω αδράνειας, η οθόνη κλείνει σε {n} δευτερόλεπτα.',{n:'\u0001'})).replace('\u0001',`<b id="idleWN">${n}</b>`)} ${esc(t('Άγγιξε, πάτησε ένα πλήκτρο ή κούνησε το ποντίκι για να συνεχίσεις.'))}</div>
+      <div class="dlgb"><button class="btn p" id="idleWOk">${esc(t('Συνέχεια'))}</button></div></div>`;
+    const w={ov, prev:document.activeElement, inert:[]};
+    [...((document.body&&document.body.children)||[])].forEach(c=>{ if(!c.inert){ try{ c.inert=true; w.inert.push(c) }catch(e){} } });
+    document.body.appendChild(ov); IDLE_WARN=w;
+    const b=ov.querySelector('#idleWOk'); if(b){ b.onclick=()=>{ idleCheck() }; try{ b.focus() }catch(e){} }
+  }
+  const s=IDLE_WARN.ov.querySelector('#idleWN'); if(s&&s.textContent!==String(n))s.textContent=String(n);
+}
+function idleWarnClose(){
+  const w=IDLE_WARN; if(!w)return false; IDLE_WARN=null;
+  try{ w.ov.remove() }catch(e){}
+  w.inert.forEach(c=>{ try{ c.inert=false }catch(e){} });
+  try{ if(w.prev&&w.prev.focus&&document.body.contains(w.prev))w.prev.focus({preventScroll:true}) }catch(e){}
+  return true;
+}
+function idleTick(){
+  if(typeof document!=='undefined'&&document.visibilityState==='hidden')return;
+  if(typeof LOADED==='undefined'||!LOADED){ idleWarnClose(); return; }
+  if(IDLE_SLEPT)return;
+  const idle=Date.now()-LAST_ACT;
+  if(idle>IDLE_MS){ idleWarnClose(); LAST_ACT=Date.now(); IDLE_SLEPT=true; idleReset(); return; }
+  if(idle>=IDLE_WARN_MS)idleWarnOpen(Math.max(1,Math.ceil((IDLE_MS-idle)/1000)));
+  else idleWarnClose();
 }
 if(typeof navigator!=='undefined'&&navigator.serviceWorker&&navigator.serviceWorker.addEventListener){
   navigator.serviceWorker.addEventListener('message',e=>{ const d=e.data||{};
@@ -2398,8 +2435,9 @@ function idleReset(){
   return moved;
 }
 if(typeof document!=='undefined'&&document.addEventListener){
-  ['wheel','mousemove','touchstart'].forEach(ev=>document.addEventListener(ev,()=>idleCheck(),{capture:true,passive:true}));
-  ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,e=>{ if(idleCheck()){e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation();} },{capture:true,passive:false}));
+  ['wheel','mousemove','touchstart'].forEach(ev=>document.addEventListener(ev,e=>{ if(idleCheck()&&e.type==='touchstart')SWALLOW_UNTIL=Math.max(SWALLOW_UNTIL,Date.now()+800); },{capture:true,passive:true}));
+  ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,e=>{ if(idleCheck()){e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation(); if(e.type==='pointerdown')SWALLOW_UNTIL=Math.max(SWALLOW_UNTIL,Date.now()+800);} },{capture:true,passive:false}));
+  setInterval(idleTick,1000);    
   document.addEventListener('click',e=>{ if(Date.now()<SWALLOW_UNTIL){ SWALLOW_UNTIL=0; e.preventDefault(); e.stopPropagation(); } },{capture:true});
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')idleCheck(); else LAST_ACT=Math.min(LAST_ACT,Date.now()); });
 }
@@ -9713,6 +9751,7 @@ V.account=()=>{
   const opt=(k,v,l,cur)=>`<button class="btn sm${cur===v?' p':''}" data-pref="${k}|${v}">${esc(l)}</button>`;
   const dot=([v,l,c])=>`<button class="btn sm${PREFS.acc===v?' p':''}" data-pref="acc|${v}" title="${esc(l)}"
      ><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};margin-right:6px;vertical-align:-1px"></span>${esc(l)}</button>`;
+  const lg=(typeof legalLinksState==='function')?legalLinksState():{};
   $('view').innerHTML=`
     <div class="card pad" style="margin-bottom:14px;display:flex;gap:11px;align-items:center">
       ${me?avatar(me,42):''}
@@ -9724,6 +9763,13 @@ V.account=()=>{
       <div style="flex:1;min-width:0"><b>${t('Τα στοιχεία μου')}</b>
         <div class="dim" style="font-size:12.5px;margin-top:3px">${t('Τηλέφωνα, email και διεύθυνση — αυτά χρησιμοποιούμε για να σας βρούμε.')}</div></div>
       <button class="btn sm" data-r2="myprofile">${t('Άνοιγμα')} ›</button></div>`:''}
+
+    <div class="card pad" id="acLegal" style="margin-bottom:14px">
+      <b>${t('Όροι και απόρρητο')}</b>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:9px">
+        ${lg.terms?`<button class="btn sm" data-aclegal="terms">${t('Όροι Χρήσης')}${lg.accepted?' ✓':''}</button>`:''}
+        ${lg.privShow?`<button class="btn sm" data-aclegal="priv">${t('Πολιτική Απορρήτου')}${lg.privLive?'':' '+t('(προσχέδιο)')}</button>`:''}
+        <a class="btn gh sm" href="https://76.life/privacy/" target="_blank" rel="noopener">${t('Όλες οι Πολιτικές του 76ου')}</a></div></div>
 
     <div class="card pad" style="margin-bottom:14px">
       <b>${t('Συνθηματικό')}</b>
@@ -9750,6 +9796,7 @@ V.account=()=>{
   $('acReset').onclick=()=>{ PREFS={...PREF_DEF};
     try{localStorage.removeItem('e76:prefs')}catch(e){} applyPrefs(); V.account()};
   document.querySelectorAll('[data-r2]').forEach(b=>b.onclick=()=>route(b.dataset.r2));
+  document.querySelectorAll('[data-aclegal]').forEach(b=>b.onclick=()=>legalOpen(b.dataset.aclegal==='priv'?dv('ΑΠΟΡΡΗΤΟ'):dv('ΟΡΟΙ')));
   { const pc=document.createElement('div'); pc.className='card pad'; pc.id='pushCard'; pc.style.marginBottom='14px';
     const v=$('view'); if(v&&v.insertBefore&&v.lastElementChild)v.insertBefore(pc,v.lastElementChild); }
   pushCardFill();
@@ -18488,26 +18535,43 @@ function legalFooter(){
 }
 async function legalAcceptFlow(after){
   const {data,error}=await sb.rpc('legal_accept',{p_code:'ΟΡΟΙ'});
-  if(error||(data&&data.error))return toast('Σφάλμα: '+((error&&error.message)||data.error));
+  if(error||(data&&data.error)){ toast('Σφάλμα: '+((error&&error.message)||data.error)); return false; }
   const d=legalLive('ΟΡΟΙ');
   (D.lacc=D.lacc||[]).push({id:'tmp'+Math.random(), person_id:ME.person_id,
     document_id:d.id, code:'ΟΡΟΙ', version:d.version, accepted_at:new Date().toISOString()});
   saveCache(); toast('Καταγράφηκε'); after&&after();
+  return true;
 }
+function legalLinksState(){
+  const t=legalLive(dv('ΟΡΟΙ')), p=legalDoc(dv('ΑΠΟΡΡΗΤΟ'));
+  const privLive=!!p&&legalLive(p.code)===p;    
+  return {terms:t, accepted:legalAccepted(t), priv:p, privLive, privShow:!!p&&(privLive||isAdminUI())};
+}
+let LEGAL_GATE_BUSY=false, LEGAL_LATER=null;
+const legalGateOpen=()=>!!document.getElementById('lgOv');
 async function legalGate(){
+  if(LEGAL_GATE_BUSY || legalGateOpen()) return;
   const d=legalLive('ΟΡΟΙ');
   if(!d || !d.needs_accept || !ME.person_id || legalAccepted(d)) return;
+  LEGAL_GATE_BUSY=true;
   try{
-    const {data}=await sb.from('legal_acceptances').select('id')
+  let ans=null;
+  try{
+    ans=await sb.from('legal_acceptances').select('id')
       .eq('person_id',ME.person_id).eq('document_id',d.id).limit(1);
-    if(data&&data.length){
+  }catch(e){ ans=null }
+  if(!ans || ans.error || !Array.isArray(ans.data)){ console.warn('legalGate: acceptance check failed, no gate shown', ans&&ans.error); return; }
+  const data=ans.data;
+  if(data.length){
       (D.lacc=D.lacc||[]).push({id:data[0].id, person_id:ME.person_id,
         document_id:d.id, code:'ΟΡΟΙ', version:d.version});
       saveCache(); legalFooter(); return;
-    }
-  }catch(e){   }
+  }
+  if(legalAccepted(d) || legalGateOpen()) return;
   const soft = d.notice_from && (new Date() < new Date(new Date(d.notice_from).getTime()+30*864e5));
+  if(soft && LEGAL_LATER===d.id) return;
   const ov=document.createElement('div');
+  ov.id='lgOv';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;padding:14px';
   ov.innerHTML=`<div class="card" style="max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column">
     <div class="pad" style="border-bottom:1px solid var(--line)">
@@ -18523,9 +18587,15 @@ async function legalGate(){
       <span class="sp"></span>
       <span class="dim" style="font-size:11.5px;align-self:center">Καταγράφεται ποιος, ποια έκδοση, πότε.</span></div></div>`;
   document.body.appendChild(ov);
-  ov.querySelector('#lgOk').onclick=async()=>{ await legalAcceptFlow(()=>legalFooter()); ov.remove() };
-  const later=ov.querySelector('#lgLater'); if(later)later.onclick=()=>ov.remove();
-  const out=ov.querySelector('#lgOut'); if(out)out.onclick=()=>{ ov.remove(); const l=$('logout'); if(l)l.click() };
+  const ok=ov.querySelector('#lgOk');
+  ok.onclick=async()=>{ ok.disabled=true;
+    let done=false; try{ done=await legalAcceptFlow(()=>legalFooter()) }catch(e){ done=false }
+    if(done) ov.remove(); else ok.disabled=false };
+  const later=ov.querySelector('#lgLater'); if(later)later.onclick=()=>{ LEGAL_LATER=d.id; ov.remove() };
+  const out=ov.querySelector('#lgOut'); if(out)out.onclick=async()=>{ ov.style.display='none';
+    try{ const l=$('logout'); if(l&&typeof l.onclick==='function') await l.onclick({preventDefault(){}}); else if(l) l.click() }catch(e){}
+    ov.style.display='flex' };
+  }finally{ LEGAL_GATE_BUSY=false }
 }
 
 const VP_KIND={'ΑΣΦΑΛΕΙΑ_ΟΧΗΜΑΤΟΣ':'Ασφάλεια οχήματος','ΜΟΤ':'ΜΟΤ','ΑΔΕΙΑ_ΚΥΚΛΟΦΟΡΙΑΣ':'Άδεια κυκλοφορίας'};
@@ -20301,7 +20371,7 @@ async function flSave(f, id){
   if(error){ if(btn)btn.disabled=false; if(msg)msg.textContent=t('Δεν αποθηκεύτηκε:')+' '+(error.message||''); return; }
   FLA.edit=null; FL.mine=null; flAdminFill();
 }
-const DORA={open:false, q:'', sort:{k:'tag',d:1}, st:'all', cat:'', sel:new Set(), ghost:new Map(), busy:false, last:null};
+const DORA={open:false, q:'', sort:{k:'tag',d:1}, st:'all', cat:'', sel:new Set(), ghost:new Map(), busy:false, last:null, cache:null, wire:null};
 const DORA_LS='e76:dora:view';
 (function doraLoad(){ try{ const v=JSON.parse(localStorage.getItem(DORA_LS)||'{}');
   if(v.sort&&['tag','kat','pote'].includes(v.sort.k)&&(v.sort.d===1||v.sort.d===-1))DORA.sort={k:v.sort.k,d:v.sort.d};
@@ -20315,8 +20385,47 @@ function doraRows(list){
     &&(DORA.st==='all'||(DORA.st==='came')===!!r.paradothike)&&(!DORA.cat||r.kategoria===DORA.cat));
   DORA.ghost.forEach((g,tag)=>{ if(!rows.some(r=>r.tag_no===tag)&&DORA.st!=='came'&&(!DORA.cat||g.kategoria===DORA.cat)&&(!q||String(tag)===q||String(g.kategoria).toLowerCase().includes(q)))rows.push({tag_no:tag,kategoria:g.kategoria,pote:g.pote,ghost:true}); });
   const {k,d}=DORA.sort, key=r=>k==='kat'?String(r.kategoria||''):k==='pote'?(r.pote?new Date(r.pote).getTime():0):r.tag_no;
-  rows.sort((a,b)=>{ const x=key(a),y=key(b); const c=(typeof x==='number'?x-y:String(x).localeCompare(String(y),'el'))||a.tag_no-b.tag_no; return c*d; });
+  rows.sort((a,b)=>{ if(k==='tag'&&doraKeno(a.tag_no)!==doraKeno(b.tag_no))return doraKeno(a.tag_no)?1:-1;    
+    const x=key(a),y=key(b); const c=(k==='tag'?doraFysiki(x,y):typeof x==='number'?x-y:String(x).localeCompare(String(y),'el'))||doraFysiki(a.tag_no,b.tag_no); return c*d; });
   return rows;
+}
+const doraKeno=v=>v==null||String(v).trim()==='';
+const doraFysiki=(x,y)=>typeof x==='number'&&typeof y==='number'?x-y:yv2Fysiki(doraKeno(x)?'':x,doraKeno(y)?'':y);
+function doraTds(r){
+  return `<td><input type="checkbox" data-dsel="${r.tag_no}" ${DORA.sel.has(r.tag_no)?'checked':''} aria-label="${esc(t('Επιλογή ετικέτας {n}',{n:r.tag_no}))}"></td>
+      <td data-l="${esc(t('Ετικέτα'))}"><b>${esc(r.tag_no)}</b></td><td data-l="${esc(t('Κατηγορία'))}">${esc(r.kategoria)}</td><td data-l="${esc(t('Ημερομηνία και ώρα'))}">${doraWhen(r.pote)}</td>
+      <td data-l="${esc(t('Όνομα'))}" style="overflow:hidden;text-overflow:ellipsis"><div style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(r.onoma||'—')}${r.email?`<div class="dim" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis">${esc(r.email)}</div>`:''}</div></td><td data-l="${esc(t('Κινητό'))}">${esc(r.kinito||'—')}</td>
+      <td data-l="${esc(t('Σημείωση'))}" style="overflow:hidden">${esc(r.simeiosi||'')}</td>
+      <td data-l="${esc(t('Κατάσταση'))}">${r.paradothike?`<span style="color:var(--ok)">${t('Το δώρο ήρθε')} ${esc(doraWhen(r.paradothike))}</span>`:t('Περιμένουμε το δώρο')}</td>
+      <td><div class="dact">${r.paradothike
+        ?`<button class="btn gh sm" data-dora="anairesi" data-tag="${r.tag_no}">${t('Αναίρεση')}</button>`
+        :`<button class="btn sm" data-dora="paradosi" data-tag="${r.tag_no}">${t('Το δώρο ήρθε')}</button>
+          <button class="btn gh sm" data-dora="diorthosi" data-tag="${r.tag_no}">${t('Διόρθωση')}</button>
+          <button class="btn gh sm" data-dora="akyrosi" data-tag="${r.tag_no}">${t('Ακύρωση')}</button>`}</div></td>`;
+}
+const doraMetritisKeimeno=n=>t('{d} από {s} δεσμεύτηκαν · {p} δώρα ήρθαν · {e} ελεύθερες',{d:n.diekdikimena,s:n.synolo,p:n.paradomena,e:n.eleuthera});
+function doraTopika(r,n,praxi,pote){
+  if(praxi==='paradosi'&&!r.paradothike){ r.paradothike=pote||new Date().toISOString(); n.paradomena=(Number(n.paradomena)||0)+1; }
+  else if(praxi==='anairesi'&&r.paradothike){ r.paradothike=null; n.paradomena=Math.max(0,(Number(n.paradomena)||0)-1); }
+}
+function doraMetritis(n){ const s=document.getElementById('doraN'); if(s)s.textContent=' · '+doraMetritisKeimeno(n); }
+function doraGrammiPatch(tag){
+  const C=DORA.cache, r=C&&C.byTag.get(tag), box=document.getElementById('doraBox');
+  const tr=box&&box.querySelector('tr[data-dtag="'+tag+'"]'); if(!r||!tr)return false;
+  tr.innerHTML=doraTds(r); if(typeof DORA.wire==='function')DORA.wire(tr); return true;
+}
+const doraOk=(e,msg)=>{ if(e)return toast(t('Δεν έγινε')+': '+(/OXI_AS/.test(e.message)?t('μόνο ο Α.Σ.'):e.message)); toast(msg); };
+async function doraGrammiPraxi(praxi,tag){
+  const C=DORA.cache, r=C&&C.byTag.get(tag); if(!r)return;
+  if(praxi==='paradosi'){ const {error}=await sb.rpc('dora_admin_paradothike',{p_tag:tag});
+    if(!error){ doraTopika(r,C.n,'paradosi',new Date().toISOString()); doraMetritis(C.n); }
+    try{ if(!error){ const {data:m}=await fnInvoke('dora-mail',{body:{praxi:'efxaristo',tag}});    
+        if(m&&m.estalisan)toast(t('Στάλθηκε ευχαριστώ στον δωρητή')); } }
+    finally{ doraGrammiPatch(tag); }
+    doraOk(error,t('Το δώρο ήρθε')+' · '+tag); return; }
+  if(praxi==='anairesi'){ const {error}=await sb.rpc('dora_admin_anairesi_paradosis',{p_tag:tag});
+    if(!error){ doraTopika(r,C.n,'anairesi'); doraMetritis(C.n); }
+    doraGrammiPatch(tag); doraOk(error,t('Αναιρέθηκε το «ήρθε»')+' · '+tag); }
 }
 const doraTh=(k,txt)=>{ const on=DORA.sort.k===k; return `<th><button class="btn gh sm" data-dsort="${k}" style="padding:2px 6px;font-weight:600" title="${esc(t('Ταξινόμηση'))}">${txt}${on?(DORA.sort.d>0?' ▲':' ▼'):''}</button></th>`; };
 function doraCss(){ if(document.getElementById('doraCss'))return; const st=document.createElement('style'); st.id='doraCss';
@@ -20334,13 +20443,14 @@ function doraCss(){ if(document.getElementById('doraCss'))return; const st=docum
    +'#doraBox tbody td:nth-child(4),#doraBox tbody td:nth-child(7){color:var(--ink3);font-size:11.5px}'
    +'#doraBox .btn.sm{padding:3px 8px;font-size:12px;min-height:0}#doraBox #doraBar{padding:4px 0}#doraBox .doraMore>summary{list-style:none;cursor:pointer}}';
   document.head.appendChild(st); }
-async function doraAdminMount(){
+async function doraAdminMount(apoMnimi){      
   doraCss();
   if(!isAdminUI())return;
   const view=$('view'); if(!view)return;
   const old=document.getElementById('doraBox');
   if(!old&&!(DORA_WIN||view.querySelector('#fcNew,[data-fcedit]')))return;      
-  const [a,k,l]=await Promise.all([sb.rpc('dora_admin_arithmoi'),sb.rpc('dora_admin_kategories'),sb.rpc('dora_admin_lista')]);
+  const mn=apoMnimi===true&&old&&DORA.cache;
+  const [a,k,l]=mn?[DORA.cache.a,DORA.cache.k,DORA.cache.l]:await Promise.all([sb.rpc('dora_admin_arithmoi'),sb.rpc('dora_admin_kategories'),sb.rpc('dora_admin_lista')]);
   if(a.error||k.error||l.error){ if(/OXI_AS/.test(JSON.stringify([a.error,k.error,l.error])))return;
     console.warn('dora admin:',(a.error||k.error||l.error).code); return; }
   const n=(a.data||[])[0]||{synolo:0,diekdikimena:0,paradomena:0,eleuthera:0};
@@ -20348,6 +20458,7 @@ async function doraAdminMount(){
   const live=new Set((l.data||[]).map(r=>r.tag_no)); DORA.sel.forEach(x=>{ if(!live.has(x))DORA.sel.delete(x); });
   DORA.ghost.forEach((g,tag)=>{ if(live.has(tag))DORA.ghost.delete(tag); });      
   const rows=doraRows(l.data), byTag=new Map((l.data||[]).map(r=>[r.tag_no,r]));
+  DORA.cache={a,k,l,n,byTag};                                           
   DORA.sel.forEach(x=>{ if(!rows.some(r=>r.tag_no===x&&!r.ghost))DORA.sel.delete(x); });    
   const nsel=DORA.sel.size, allSel=rows.filter(r=>!r.ghost).length>0&&rows.filter(r=>!r.ghost).every(r=>DORA.sel.has(r.tag_no));
   const keep=document.getElementById('doraWrap'), sx=keep?keep.scrollLeft:0, sy=window.scrollY;
@@ -20355,7 +20466,7 @@ async function doraAdminMount(){
   if(!old){ box.open=DORA_WIN||DORA.open; box.ontoggle=()=>{ if(!DORA_WIN)DORA.open=box.open }; }
   const MOB=window.innerWidth<=700, col=(w)=>`<col style="width:${w}">`;
   box.innerHTML=`<summary style="cursor:pointer"><b>${t('Δώρα 2026')}</b>
-      <span class="dim" style="font-size:12.5px"> · ${esc(t('{d} από {s} δεσμεύτηκαν · {p} δώρα ήρθαν · {e} ελεύθερες',{d:n.diekdikimena,s:n.synolo,p:n.paradomena,e:n.eleuthera}))}</span></summary>
+      <span class="dim" id="doraN" style="font-size:12.5px" aria-live="polite"> · ${esc(doraMetritisKeimeno(n))}</span></summary>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">${(k.data||[]).map(c=>`<span class="pill" style="font-size:12px">${esc(c.kategoria)}: ${esc(t('{e} από {s} ελεύθερες',{e:c.eleuthera,s:c.synolo}))}</span>`).join('')}</div>
     <div id="doraBar" style="position:sticky;top:0;z-index:3;background:var(--card);padding:6px 0;margin-bottom:8px">
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
@@ -20382,26 +20493,19 @@ async function doraAdminMount(){
       <thead><tr><th><input type="checkbox" id="doraAll" ${allSel?'checked':''} aria-label="${esc(t('Επιλογή όλων'))}"></th>${doraTh('tag',t('Ετικέτα'))}${doraTh('kat',t('Κατηγορία'))}${doraTh('pote',t('Ημερομηνία και ώρα'))}<th>${t('Όνομα')}</th><th>${t('Κινητό')}</th><th>${t('Σημείωση')}</th><th>${t('Κατάσταση')}</th><th></th></tr></thead>
     <tbody>${rows.map(r=>r.ghost
       ?`<tr style="opacity:.5;height:54px"><td></td><td><b>${esc(r.tag_no)}</b></td><td>${esc(r.kategoria)}</td><td>${doraWhen(r.pote)}</td><td colspan="5"><i>${t('Ακυρώθηκε — η ετικέτα είναι ξανά ελεύθερη, τα στοιχεία σβήστηκαν.')}</i></td></tr>`
-      :`<tr style="height:54px;vertical-align:top"><td><input type="checkbox" data-dsel="${r.tag_no}" ${DORA.sel.has(r.tag_no)?'checked':''} aria-label="${esc(t('Επιλογή ετικέτας {n}',{n:r.tag_no}))}"></td>
-      <td data-l="${esc(t('Ετικέτα'))}"><b>${esc(r.tag_no)}</b></td><td data-l="${esc(t('Κατηγορία'))}">${esc(r.kategoria)}</td><td data-l="${esc(t('Ημερομηνία και ώρα'))}">${doraWhen(r.pote)}</td>
-      <td data-l="${esc(t('Όνομα'))}" style="overflow:hidden;text-overflow:ellipsis"><div style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(r.onoma||'—')}${r.email?`<div class="dim" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis">${esc(r.email)}</div>`:''}</div></td><td data-l="${esc(t('Κινητό'))}">${esc(r.kinito||'—')}</td>
-      <td data-l="${esc(t('Σημείωση'))}" style="overflow:hidden">${esc(r.simeiosi||'')}</td>
-      <td data-l="${esc(t('Κατάσταση'))}">${r.paradothike?`<span style="color:var(--ok)">${t('Το δώρο ήρθε')} ${esc(doraWhen(r.paradothike))}</span>`:t('Περιμένουμε το δώρο')}</td>
-      <td><div class="dact">${r.paradothike
-        ?`<button class="btn gh sm" data-dora="anairesi" data-tag="${r.tag_no}">${t('Αναίρεση')}</button>`
-        :`<button class="btn sm" data-dora="paradosi" data-tag="${r.tag_no}">${t('Το δώρο ήρθε')}</button>
-          <button class="btn gh sm" data-dora="diorthosi" data-tag="${r.tag_no}">${t('Διόρθωση')}</button>
-          <button class="btn gh sm" data-dora="akyrosi" data-tag="${r.tag_no}">${t('Ακύρωση')}</button>`}</div></td></tr>`).join('')
+      :`<tr data-dtag="${r.tag_no}" style="height:54px;vertical-align:top">${doraTds(r)}</tr>`).join('')
       ||`<tr><td colspan="9" class="dim">${t('Καμία δέσμευση ακόμη.')}</td></tr>`}</tbody></table></div>`;
   if(!old){ if(DORA_WIN){ document.body.classList.add('doraWin'); const tt=$('ttl'); if(tt)tt.textContent=t('Δώρα 2026'); view.prepend(box);
       if(!document.getElementById('doraWinCss')){ const st=document.createElement('style'); st.id='doraWinCss'; st.textContent='body.doraWin #view>:not(#doraBox){display:none!important}'; document.head.appendChild(st); } }
     else view.prepend(box); }
   const wrap=document.getElementById('doraWrap'); if(wrap)wrap.scrollLeft=sx; if(old)window.scrollTo(window.scrollX,sy);
 
-  const busy=async(fn,btn)=>{ if(DORA.busy)return; DORA.busy=true; document.body.style.cursor='progress'; box.querySelectorAll('button').forEach(b=>b.disabled=true);
+  const busy=async(fn,btn)=>{ if(DORA.busy)return; DORA.busy=true; document.body.style.cursor='progress';
+    const was=[...box.querySelectorAll('button')].map(b=>[b,b.disabled]); was.forEach(([b])=>b.disabled=true);    
     const old=btn?btn.textContent:''; if(btn){ btn.textContent=t('Ετοιμάζεται…'); btn.setAttribute('aria-busy','true'); }    
-    try{ await fn() } finally { DORA.busy=false; document.body.style.cursor=''; if(btn&&btn.isConnected){ btn.textContent=old; btn.removeAttribute('aria-busy'); } } };
-  const ok=(e,msg)=>{ if(e)return toast(t('Δεν έγινε')+': '+(/OXI_AS/.test(e.message)?t('μόνο ο Α.Σ.'):e.message)); toast(msg); };
+    try{ await fn() } finally { DORA.busy=false; document.body.style.cursor=''; was.forEach(([b,d])=>{ if(b.isConnected)b.disabled=d; });
+      if(btn&&btn.isConnected){ btn.textContent=old; btn.removeAttribute('aria-busy'); } } };
+  const ok=doraOk;
   const re=()=>doraAdminMount();
   const qi=$('doraQ'); qi.oninput=()=>{DORA.q=qi.value; DORA.ghost.clear(); clearTimeout(DORA.tq); DORA.tq=setTimeout(re,250)};
   $('doraRef').onclick=()=>{ DORA.ghost.clear(); re(); };
@@ -20412,21 +20516,24 @@ async function doraAdminMount(){
   const wb=$('doraWin'); if(wb)wb.onclick=()=>{ const u=(typeof APPBASE!=='undefined'?APPBASE:'/')+'formcat?pip=1&dora=1';
     const w=window.open(u,'e76dora','width=1360,height=860,menubar=no,toolbar=no'); if(!w)toast(t('Το πρόγραμμα περιήγησης μπλόκαρε το νέο παράθυρο.')); };
   box.querySelectorAll('[data-dsort]').forEach(b=>b.onclick=()=>{ const kk=b.dataset.dsort; DORA.sort=DORA.sort.k===kk?{k:kk,d:-DORA.sort.d}:{k:kk,d:1}; doraSave(); re(); });
-  box.querySelectorAll('[data-dsel]').forEach(c=>c.onclick=(ev)=>{ const tag=+c.dataset.dsel, vis=rows.filter(r=>!r.ghost).map(r=>r.tag_no);
+  const wire=root=>{    
+  root.querySelectorAll('[data-dsel]').forEach(c=>c.onclick=(ev)=>{ const tag=+c.dataset.dsel, vis=rows.filter(r=>!r.ghost).map(r=>r.tag_no);
     if(ev.shiftKey&&DORA.last!=null&&vis.includes(DORA.last)){ const i1=vis.indexOf(DORA.last), i2=vis.indexOf(tag);
       vis.slice(Math.min(i1,i2),Math.max(i1,i2)+1).forEach(x=>c.checked?DORA.sel.add(x):DORA.sel.delete(x)); }
     else c.checked?DORA.sel.add(tag):DORA.sel.delete(tag);
     DORA.last=tag; re(); });
+  root.querySelectorAll('[data-dora]').forEach(b=>b.onclick=()=>busy(async()=>doraKoumpi(b),b)); };
   $('doraAll').onclick=function(){ rows.filter(r=>!r.ghost).forEach(r=>this.checked?DORA.sel.add(r.tag_no):DORA.sel.delete(r.tag_no)); re(); };
   $('doraBulkClear').onclick=()=>{ DORA.sel.clear(); re(); };
   const mazikaEnergeia=(tags,pos,btn)=>busy(async()=>{ let ok1=0,bad=0;
     for(const tag of tags){
       if(pos==='ok'){ const {error}=await sb.rpc('dora_admin_paradothike',{p_tag:tag}); if(error){ bad++; continue }
-        ok1++; try{ await fnInvoke('dora-mail',{body:{praxi:'efxaristo',tag}}) }catch(e){} }
+        ok1++; const r0=byTag.get(tag); if(r0)doraTopika(r0,n,'paradosi',new Date().toISOString());    
+        try{ await fnInvoke('dora-mail',{body:{praxi:'efxaristo',tag}}) }catch(e){} }
       else { const r=byTag.get(tag)||{}; const {error}=await sb.rpc('dora_admin_akyrosi',{p_tag:tag}); if(error){ bad++; continue }
         ok1++; DORA.ghost.set(tag,{kategoria:r.kategoria,pote:r.pote}); }
       DORA.sel.delete(tag); }
-    toast((pos==='ok'?t('Το δώρο ήρθε'):t('Ακυρώθηκαν'))+': '+ok1+(bad?' · '+t('απέτυχαν {n}',{n:bad}):'')); await re(); },btn);
+    toast((pos==='ok'?t('Το δώρο ήρθε'):t('Ακυρώθηκαν'))+': '+ok1+(bad?' · '+t('απέτυχαν {n}',{n:bad}):'')); await (pos==='ok'?doraAdminMount(true):re()); },btn);    
   $('doraBulkOk').onclick=()=>{ const tags=[...DORA.sel].filter(x=>byTag.has(x)&&!byTag.get(x).paradothike); if(!tags.length)return toast(t('Οι επιλεγμένες έχουν ήδη «ήρθε».')); mazikaEnergeia(tags,'ok',$('doraBulkOk')); };
   $('doraBulkCancel').onclick=async()=>{ const tags=[...DORA.sel].filter(x=>byTag.has(x)); if(!tags.length)return;
     if(!await uiAsk(t('Ακύρωση {n} ετικετών ({l});\n\nΟι ετικέτες ξαναγίνονται ελεύθερες και τα στοιχεία των δωρητών σβήνονται αμέσως. Δεν αναιρείται.',{n:tags.length,l:tags.join(', ')}),{ok:t('Ακύρωση ετικετών'),danger:true}))return;
@@ -20455,13 +20562,9 @@ async function doraAdminMount(){
   $('doraSyn').onclick=()=>fkErgasia($('doraSyn'),async()=>{ const {data,error}=await fnInvoke('dora-mail',{body:{praxi:'sinopsi'}});
     if(error||!data||data.error)throw Object.assign(new Error(t('Δεν στάλθηκε')),{fk:true}); return t('Η σύνοψη στάλθηκε στο email του Α.Σ.'); });
   $('doraPalies').onclick=()=>mazika('epivevaiosi_palies',t('Επιβεβαίωση σε όσους δεσμεύτηκαν με το παλιό κείμενο και έδωσαν email;\n\nΦεύγει μία φορά σε καθέναν, με τον αριθμό της ετικέτας και τις οδηγίες.'),$('doraPalies'));
-  box.querySelectorAll('[data-dora]').forEach(b=>b.onclick=()=>busy(async()=>{
+  const doraKoumpi=async(b)=>{
     const tag=+b.dataset.tag, r=byTag.get(tag)||{};
-    if(b.dataset.dora==='paradosi'){ const {error}=await sb.rpc('dora_admin_paradothike',{p_tag:tag});
-      if(!error){ const {data:m}=await fnInvoke('dora-mail',{body:{praxi:'efxaristo',tag}});    
-        if(m&&m.estalisan)toast(t('Στάλθηκε ευχαριστώ στον δωρητή')); }
-      ok(error,t('Το δώρο ήρθε')+' · '+tag); return re(); }
-    if(b.dataset.dora==='anairesi'){ const {error}=await sb.rpc('dora_admin_anairesi_paradosis',{p_tag:tag}); ok(error,t('Αναιρέθηκε το «ήρθε»')+' · '+tag); return re(); }
+    if(b.dataset.dora==='paradosi'||b.dataset.dora==='anairesi')return doraGrammiPraxi(b.dataset.dora,tag);    
     if(b.dataset.dora==='akyrosi'){
       if(!await uiAsk(t('Ακύρωση της ετικέτας {n};\n\nΗ ετικέτα ξαναγίνεται ελεύθερη και τα στοιχεία του δωρητή σβήνονται αμέσως. Δεν αναιρείται.',{n:tag}),{ok:t('Ακύρωση ετικέτας'),danger:true}))return re();
       const {error}=await sb.rpc('dora_admin_akyrosi',{p_tag:tag}); if(!error)DORA.ghost.set(tag,{kategoria:r.kategoria,pote:r.pote}); DORA.sel.delete(tag);
@@ -20473,7 +20576,8 @@ async function doraAdminMount(){
       const sim=await uiText(t('Σημείωση (κενό = σβήνεται)'),r.simeiosi||'',{ok:t('Αποθήκευση')}); if(sim===null)return re();
       const {error}=await sb.rpc('dora_admin_diorthosi',{p_tag:tag,p_onoma:on.trim()||null,p_kinito:kin.trim()||null,p_email:em.trim(),p_simeiosi:sim.trim()});
       ok(error,t('Διορθώθηκε')+' · '+tag); return re(); }
-  },b));
+  };
+  DORA.wire=wire; wire(box);
 }
 let FK_CUR=null, FK_Q={q:'',st:'all',kind:'all',qa:''}, FK_MINE=false, FK_CHECKED=false;
 const FK_STATUS=()=>({proxeiri:t('πρόχειρη'), anoikti:t('ανοιχτή'), kleisti:t('κλειστή'), aposyrmeni:t('αποσυρμένη')});
@@ -20871,13 +20975,25 @@ function yv2Kleidi(r,c){
   if(c.kind==='num'){ const x=parseFloat(String(yv2Keimeno(r,c)).replace(',','.')); return isNaN(x)?null:x; }
   const s=yv2Norm(yv2Keimeno(r,c)).trim(); return s||null;
 }
+const YV2_COLL=(()=>{ try{ return new Intl.Collator('el',{numeric:true,sensitivity:'base'}) }catch(e){ return null } })();
+function yv2FysikiEfedreia(a,b){
+  const ka=String(a==null?'':a).trim().match(/\d+|\D+/g)||[], kb=String(b==null?'':b).trim().match(/\d+|\D+/g)||[];
+  for(let i=0;i<Math.min(ka.length,kb.length);i++){ const x=ka[i], y=kb[i], nx=/^\d/.test(x), ny=/^\d/.test(y);
+    const c=nx&&ny?(parseInt(x,10)-parseInt(y,10)):yv2Norm(x).localeCompare(yv2Norm(y),'el');
+    if(c)return c<0?-1:1; }
+  return ka.length-kb.length;
+}
+function yv2Fysiki(a,b){
+  if(!YV2_COLL)return yv2FysikiEfedreia(a,b);
+  return YV2_COLL.compare(String(a==null?'':a).trim(),String(b==null?'':b).trim());
+}
 function yv2Taxinomisi(rows,C,s){
   const c=s&&(C||[]).find(x=>x.id===s.id); if(!c)return rows.slice();
   const d=s.dir<0?-1:1;
   return rows.map((r,i)=>({r,i,k:yv2Kleidi(r,c)})).sort((a,b)=>{
     if((a.k==null)!==(b.k==null))return a.k==null?1:-1;           
     if(a.k==null)return a.i-b.i;
-    const v=typeof a.k==='number'?a.k-b.k:String(a.k).localeCompare(String(b.k),'el',{sensitivity:'base'});
+    const v=typeof a.k==='number'?a.k-b.k:yv2Fysiki(a.k,b.k);    
     return v*d||a.i-b.i; }).map(x=>x.r);
 }
 function yv2Filtra(rows,C,F){
@@ -21021,7 +21137,10 @@ function yv2Pinakas(f){
   if(!fl.length){ W.append(yv2El('p',{class:'dim',text:t('Καμία υποβολή με αυτά τα φίλτρα.')})); return; }
   W.append(yv2El('table',{style:'font-size:13px;width:100%'},
     yv2El('thead',{},yv2El('tr',{},yv2El('th',{text:''}),C.map(th),yv2El('th',{text:''}))),
-    yv2El('tbody',{},fl.map(r=>yv2El('tr',{style:'vertical-align:top'},
+    yv2El('tbody',{},fl.map(r=>yv2Grammi(f,r,C,S)))));
+}
+function yv2Grammi(f,r,C,S){
+  return yv2El('tr',{style:'vertical-align:top','data-yv2row':r.sub_id},
       yv2El('td',{},yv2El('input',{type:'checkbox','data-yv2sel':r.sub_id,checked:S.sel.has(r.sub_id),
         'aria-label':t('Επιλογή της υποβολής {a}',{a:r.arithmos||''}),onchange:e=>{ e.target.checked?S.sel.add(r.sub_id):S.sel.delete(r.sub_id); yv2Pinakas(f); }})),
       C.map(c=>c.id==='arithmos'?yv2El('td',{style:'white-space:nowrap'},yv2El('b',{text:r.arithmos||'—'}))
@@ -21031,7 +21150,13 @@ function yv2Pinakas(f){
         :yv2El('td',{style:c.id==='pote'?'white-space:nowrap':'max-width:260px;overflow-wrap:anywhere',text:yv2Keimeno(r,c)})),
       yv2El('td',{},f.grammi?f.grammi(r):[yv2El('button',{class:'btn gh sm',type:'button','data-yv2del':r.sub_id,    
         'aria-label':t('Διαγραφή της υποβολής {a}',{a:r.arithmos||''}),disabled:!yv2Pliris(),'aria-describedby':yv2Pliris()?null:'yv2FullWhy',onclick:()=>yv2Svise(f,r)},t('Διαγραφή')),
-        typeof yx2Koumpi==='function'?yx2Koumpi(f,r):null]))))));
+        typeof yx2Koumpi==='function'?yx2Koumpi(f,r):null]));
+}
+function yv2GrammiAllaxe(f,r){
+  const S=YV2.st, W=document.getElementById('yv2Tbl'); if(!S||S.fid!==f.id||!W)return false;
+  const tr=[...W.querySelectorAll('tr[data-yv2row]')].find(x=>x.getAttribute('data-yv2row')===String(r.sub_id));
+  if(!tr||typeof tr.replaceWith!=='function'){ yv2Pinakas(f); return false; }
+  tr.replaceWith(yv2Grammi(f,r,yv2Orates(S),S)); return true;
 }
 async function yv2Svise(f,r){
   if(YV2.busy||!yv2Pliris())return;
@@ -21264,12 +21389,13 @@ function fyDoraForma(n){
   f.anoixe=()=>fyDoraOpen(f);
   f.grammi=r=>fyKoumpia(f,r);
   f.mazika=[{label:t('Το δώρο ήρθε (επιλεγμένα)'),fn:rows=>fyIrtheMazika(f,rows)},{label:t('Ακύρωση επιλεγμένων'),kokkino:true,fn:rows=>fyAkyrosiPollon(f,rows)}];
-  f.koumpia=()=>[yv2El('button',{class:'btn sm',type:'button',id:'fyNea',onclick:()=>fyNea(f)},t('+ Δέσμευση για κάποιον'))];
+  f.koumpia=()=>[yv2El('span',{id:'fyIrthan',class:'dim',style:'font-size:12.5px;white-space:normal;min-width:0;overflow-wrap:anywhere','aria-live':'polite',text:fyMetritisKeimeno(f)}),
+    yv2El('button',{class:'btn sm',type:'button',id:'fyNea',onclick:()=>fyNea(f)},t('+ Δέσμευση για κάποιον'))];
   f.csv=(ff,rows)=>fyCsv(ff,rows);
   return f;
 }
 function fyGrammes(list){
-  return (list||[]).map(r=>({sub_id:'dora:'+r.tag_no, tag:r.tag_no, arithmos:String(r.tag_no), pote:r.pote||null,
+  return (list||[]).map(r=>({sub_id:'dora:'+r.tag_no, tag:r.tag_no, arithmos:r.tag_no==null?'':String(r.tag_no).trim(), pote:r.pote||null,    
     katastasi:r.paradothike?t('Το δώρο ήρθε'):t('Περιμένουμε το δώρο'), dokimi:false, elegxos:null,
     apantiseis:{kategoria:r.kategoria||'', onoma:r.onoma||'', email:r.email||''}, _d:r}));
 }
@@ -21286,14 +21412,15 @@ async function fyDoraOpen(f){
   const {data,error}=await sb.rpc('dora_admin_lista');
   if(YV2.f!==f.id||!document.body.contains(box))return;
   if(error){ box.textContent=''; box.append(yv2El('p',{text:/OXI_AS/.test(String(error.message||''))?t('Μόνο ο Α.Σ.'):t('Δεν φόρτωσε — δοκίμασε ξανά')})); return; }
+  fySygxronise(f,data);                                                
   await fyElegxos(); f.xorisCsv=FY.exagogi!==true;
   if(YV2.f!==f.id||!document.body.contains(box))return;
   yv2Draw(box,f,fyGrammes(data));
 }
 const fyOk=(e,msg)=>(e||msg)&&toast(e?t('Δεν έγινε')+': '+(/OXI_AS/.test(String(e.message||''))?t('μόνο ο Α.Σ.'):String(e.message||'')):msg);
 function fyKoumpia(f,r){
-  if(r._d.paradothike)return [yv2El('button',{class:'btn gh sm',type:'button','data-fyanair':r.tag,'aria-label':t('Αναίρεση του «ήρθε» για την ετικέτα {n}',{n:r.tag}),onclick:()=>fyAnairesi(f,r)},t('Αναίρεση'))];
-  return [yv2El('button',{class:'btn sm',type:'button','data-fyirthe':r.tag,'aria-label':t('Το δώρο ήρθε: ετικέτα {n}',{n:r.tag}),onclick:()=>fyIrthe(f,r)},t('Το δώρο ήρθε')),
+  if(r._d.paradothike)return [yv2El('button',{class:'btn gh sm',type:'button','data-fyanair':r.tag,'aria-label':t('Αναίρεση του «ήρθε» για την ετικέτα {n}',{n:r.tag}),onclick:e=>fyAnairesi(f,r,e&&e.currentTarget)},t('Αναίρεση'))];
+  return [yv2El('button',{class:'btn sm',type:'button','data-fyirthe':r.tag,'aria-label':t('Το δώρο ήρθε: ετικέτα {n}',{n:r.tag}),onclick:e=>fyIrthe(f,r,e&&e.currentTarget)},t('Το δώρο ήρθε')),
     yv2El('button',{class:'btn gh sm',type:'button','data-fydior':r.tag,'aria-label':t('Διόρθωση ετικέτας {n}',{n:r.tag}),onclick:()=>fyDiorthosi(f,r)},t('Διόρθωση')),
     yv2El('button',{class:'btn gh sm',type:'button','data-fyakyr':r.tag,'aria-label':t('Ακύρωση ετικέτας {n}',{n:r.tag}),onclick:()=>fyAkyrosi(f,r)},t('Ακύρωση'))];
 }
@@ -21325,22 +21452,24 @@ async function fyCsv(f,rows){
   if(error){ fyOk(error,''); return; }
   csvSave(x.rows,x.name);
 }
-async function fyIrthe(f,r){
+async function fyIrthe(f,r,btn){
   if(YV2.busy)return; const tag=r.tag;
-  YV2.busy=true;
+  YV2.busy=true; fyDoulevei(btn);
   try{ const {error}=await sb.rpc('dora_admin_paradothike',{p_tag:tag});
-    if(!error){ const {data:m}=await fnInvoke('dora-mail',{body:{praxi:'efxaristo',tag}});    
-      if(m&&m.estalisan)toast(t('Στάλθηκε ευχαριστώ στον δωρητή')); }
+    if(!error){ fyTopika(f,r,'paradosi',new Date().toISOString()); fyMetritis(f); }      
+    try{ if(!error){ const {data:m}=await fnInvoke('dora-mail',{body:{praxi:'efxaristo',tag}});    
+        if(m&&m.estalisan)toast(t('Στάλθηκε ευχαριστώ στον δωρητή')); } }
+    finally{ yv2GrammiAllaxe(f,r); }                                     
     fyOk(error,t('Το δώρο ήρθε')+' · '+tag); }
   finally{ YV2.busy=false; }
-  await fyDoraOpen(f);
 }
-async function fyAnairesi(f,r){
+async function fyAnairesi(f,r,btn){
   if(YV2.busy)return; const tag=r.tag;
-  YV2.busy=true;
-  try{ const {error}=await sb.rpc('dora_admin_anairesi_paradosis',{p_tag:tag}); fyOk(error,t('Αναιρέθηκε το «ήρθε»')+' · '+tag); }
+  YV2.busy=true; fyDoulevei(btn);
+  try{ const {error}=await sb.rpc('dora_admin_anairesi_paradosis',{p_tag:tag});
+    if(!error){ fyTopika(f,r,'anairesi'); fyMetritis(f); }
+    yv2GrammiAllaxe(f,r); fyOk(error,t('Αναιρέθηκε το «ήρθε»')+' · '+tag); }
   finally{ YV2.busy=false; }
-  await fyDoraOpen(f);
 }
 async function fyNea(f){
   if(YV2.busy)return;
@@ -21363,13 +21492,14 @@ async function fyNea(f){
 }
 async function fyIrtheMazika(f,rows){
   if(YV2.busy)return;
-  const tags=(rows||[]).filter(r=>!r._d.paradothike).map(r=>r.tag); if(!tags.length)return toast(t('Οι επιλεγμένες έχουν ήδη «ήρθε».'));
+  const pend=(rows||[]).filter(r=>!r._d.paradothike), tags=pend.map(r=>r.tag); if(!tags.length)return toast(t('Οι επιλεγμένες έχουν ήδη «ήρθε».'));
   YV2.busy=true; let ok1=0, bad=0;
   try{ for(const tag of tags){ const {error}=await sb.rpc('dora_admin_paradothike',{p_tag:tag}); if(error){ bad++; continue }
-      ok1++; if(YV2.st)YV2.st.sel.delete('dora:'+tag); try{ await fnInvoke('dora-mail',{body:{praxi:'efxaristo',tag}}) }catch(e){} } }
+      ok1++; const r=pend.find(x=>x.tag===tag); if(r)fyTopika(f,r,'paradosi',new Date().toISOString());    
+      if(YV2.st)YV2.st.sel.delete('dora:'+tag); try{ await fnInvoke('dora-mail',{body:{praxi:'efxaristo',tag}}) }catch(e){} } }
   finally{ YV2.busy=false; }
+  fyMetritis(f); if(YV2.st&&YV2.st.fid===f.id)yv2Pinakas(f);             
   toast(t('Το δώρο ήρθε')+': '+ok1+(bad?' · '+t('απέτυχαν {n}',{n:bad}):''));
-  await fyDoraOpen(f);
 }
 async function fyAkyrosiPollon(f,rows){
   if(YV2.busy)return; const tags=(rows||[]).map(r=>r.tag); if(!tags.length)return;
@@ -21380,6 +21510,19 @@ async function fyAkyrosiPollon(f,rows){
   toast(t('Ακυρώθηκαν')+': '+ok1+(bad?' · '+t('απέτυχαν {n}',{n:bad}):''));
   await fyDoraOpen(f);
 }
+function fyTopika(f,r,praxi,pote){
+  const d=r._d||(r._d={}), n=f.n||(f.n={});
+  if(praxi==='paradosi'&&!d.paradothike){ d.paradothike=pote||new Date().toISOString(); n.paradomena=(Number(n.paradomena)||0)+1; }
+  else if(praxi==='anairesi'&&d.paradothike){ d.paradothike=null; n.paradomena=Math.max(0,(Number(n.paradomena)||0)-1); }
+  r.katastasi=d.paradothike?t('Το δώρο ήρθε'):t('Περιμένουμε το δώρο');
+}
+function fyMetritisKeimeno(f){ const n=f&&f.n||{};
+  return t('{d} από {s} δεσμεύτηκαν · {p} δώρα ήρθαν · {e} ελεύθερες',{d:n.diekdikimena||0,s:n.synolo||0,p:n.paradomena||0,e:n.eleuthera||0}); }
+function fyMetritis(f){ const s=document.getElementById('fyIrthan'); if(s)s.textContent=fyMetritisKeimeno(f); }
+function fySygxronise(f,list){ if(!Array.isArray(list))return; const n=f.n||(f.n={});
+  n.diekdikimena=list.length; n.paradomena=list.filter(r=>r&&r.paradothike).length;
+  if(Number(n.synolo))n.eleuthera=Math.max(0,Number(n.synolo)-list.length); }
+function fyDoulevei(btn){ if(!btn||!btn.setAttribute)return; btn.disabled=true; btn.setAttribute('aria-busy','true'); btn.textContent=t('Ετοιμάζεται…'); }
 function fyStoixeia(f){
   const n=f.n||{};
   return '<div>'+esc(t('{d} από {s} δεσμεύτηκαν · {p} δώρα ήρθαν · {e} ελεύθερες',{d:n.diekdikimena||0,s:n.synolo||0,p:n.paradomena||0,e:n.eleuthera||0}))+'</div>'
@@ -23918,9 +24061,20 @@ function efdSignExport(){
   $('efdXgo').onclick=()=>{const e=ev(); if(e)efdSign(e,efPersons(e.id),((document.querySelector('input[name="efdXm"]:checked')||{}).value)==='all'?'all':'decl',$('efdXgo'))};
 }
 
+const EFD_COOK=[dv('Μάγειρας'),dv('Υπεύθυνος Τροφοδοσίας')], EFD_FA=dv('Πρώτος Βοηθός');
+const efdMyDuty=(parts,L)=>{ const me=ME&&ME.person_id; const x=me&&parts.find(y=>y.p&&y.p.id===me); return !!x&&(L.includes(x.pa.role)||L.includes(x.pa.role2)) };
+const efdCookOnly=(e,parts)=>!!(ME&&ME.person_id)&&!isAdminUI()&&ME.person_id!==e.arxigos_id&&efdMyDuty(parts,EFD_COOK)&&!efdMyDuty(parts,[EFD_FA]);
+async function efdDietMany(e,list,purpose){
+  const out={}, bad=[]; let no=0;
+  const {data,error}=await sb.rpc('form_diatrofika_drasis',{p_event:e.id,p_purpose:purpose});
+  if(error){ list.forEach(x=>{ no++; bad.push({id:x.p.id,why:efdWhy(error)}) }); return {med:out,no,bad}; }
+  (data||[]).forEach(r=>{ out[r.person_id]=Object.assign(out[r.person_id]||{},r.diatrofika||{}) });
+  return {med:out,no,bad};
+}
 async function efdPrep(e,parts,who,purpose,btn){
   const list=(who==='kids'?efdKids(parts):who==='leds'?efdLeds(parts):efdKids(parts).concat(efdLeds(parts)));
   if(!list.length){toast('Κανένας δηλωμένος ακόμα');return null}
+  if(who==='all'&&efdCookOnly(e,parts)&&/κουζίνα/.test(purpose)){ const r=await efdDietMany(e,list,purpose); return {list,med:r.med,no:r.no,bad:r.bad}; }
   const lbl=btn?btn.textContent:'';
   const r=await efdMedMany(list.map(x=>x.p.id),purpose,(i,n)=>{if(btn)btn.textContent='Ιατρικά '+i+'/'+n+'…'},e.id);
   if(btn)btn.textContent=lbl;
@@ -23928,7 +24082,7 @@ async function efdPrep(e,parts,who,purpose,btn){
 }
 const efdPName=id=>{ const p=(D.bh||[]).find(b=>b.id===id)||Object.values(typeof RHX!=='undefined'?RHX:{}).flatMap(x=>(x&&x.rows)||[]).map(r=>r.p).find(p=>p&&p.id===id);
   return p?[p.last_name,p.first_name].filter(Boolean).join(' '):''; };
-const efdWhyTxt=w=>w==='n91'?t('κλειδωμένα λόγω Ν.91: το δικό σου πιστοποιητικό δεν ισχύει'):w==='scope'?t('δεν ανήκει στην εμβέλειά σου'):w==='lead'?t('μόνο ο αρχηγός της δράσης βλέπει αυτά τα στοιχεία'):t('η βάση αρνήθηκε');
+const efdWhyTxt=w=>w==='n91'?t('κλειδωμένα λόγω Ν.91: το δικό σου πιστοποιητικό δεν ισχύει'):w==='scope'?t('δεν ανήκει στην εμβέλειά σου'):w==='lead'?t('τα βλέπει ο αρχηγός ή ο πρώτος βοηθός της δράσης'):t('η βάση αρνήθηκε');
 function efdNoLine(x){
   if(typeof x==='number')return x?t('Προσοχή:')+' '+t('για')+' '+x+' '+(x===1?t('άτομο'):t('άτομα'))+' '+t('δεν δόθηκαν στοιχεία υγείας (δικαίωμα ή Ν.91) — ρώτησε τον Α.Σ.'):'';
   if(!x||!x.length)return '';
@@ -24021,6 +24175,8 @@ function efDocs(e,parts){
   const b=(id,tt,d)=>`<div style="display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">
       <div style="flex:1;min-width:0"><b style="font-size:13.5px">${tt}</b><div class="dim" style="font-size:12px;margin-top:2px">${d}</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm p" id="${id}D">${ic('down',14)} ${t('Λήψη PDF')}</button><button class="btn sm gh" id="${id}">${t('Εκτύπωση')}</button></div></div>`;
+  if(efdCookOnly(e,parts))return `<div class="card pad"><div class="dim" style="font-size:12.5px;line-height:1.5">${t('Βλέπεις μόνο τα διατροφικά των συμμετεχόντων, για την κουζίνα· δεν αποθηκεύεται τίποτα.')}</div>
+    ${b('efdKit',t('Κουζίνα'),t('Μόνο διατροφή — η κουζίνα δεν βλέπει ιατρικά.'))}</div>`;
   return `<div class="card pad">
     <div class="dim" style="font-size:12.5px;line-height:1.5">${t('Τα αρχεία που ετοιμάζονταν όταν έκλεινε μια δήλωση — από τα στοιχεία του e76. Τα στοιχεία υγείας ζητούνται ένα-ένα και αφήνουν ίχνος· δεν αποθηκεύεται τίποτα.')}</div>
     <div style="padding:9px 0;border-top:1px solid var(--line);margin-top:9px">
