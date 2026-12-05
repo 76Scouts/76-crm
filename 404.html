@@ -1206,6 +1206,16 @@ tr.argrow td{background:var(--bg2)}
 .sidefoot .lbtn:focus-visible,.sidefoot .e76-legal a:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:3px}
 .sidefoot .e76-legal a{font-size:12px;padding:3px 0;display:inline-block}
 @media (pointer:coarse){.sidefoot .lbtn{min-height:44px;padding:12px 4px 12px 0}.sidefoot .e76-legal a{min-height:32px;padding:8px 0}}
+.dlgbox.idlew{width:min(400px,100%);border-top:4px solid var(--warn,#B26A00)}
+.dlgbox.idlew .dlgh{font-size:18px}
+.dlgbox.idlew .dlgm b{font-size:1.25em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.idlebar{height:6px;margin-top:14px;border-radius:3px;background:var(--line2);overflow:hidden}
+.idlebar i{display:block;height:100%;width:100%;background:var(--warn,#B26A00);transform-origin:left center;animation:idlebar linear forwards}
+@keyframes idlebar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.idlebar i{animation:none}}
+.dlgbox.idlew .dlgb .btn{min-height:44px}
+div[style*="position:fixed;inset:0"]>.card{max-height:calc(92vh / var(--zm,1))!important}
+@supports(height:100dvh){div[style*="position:fixed;inset:0"]>.card{max-height:calc(92dvh / var(--zm,1))!important}}
 :root{--xa-out:cubic-bezier(.32,.72,0,1);--xa-fast:150ms;--xa-move:420ms}
 :root[data-kin="off"] .xa-rain{display:none}
 .xa-rain{position:fixed;inset:0;pointer-events:none;z-index:300;overflow:hidden}
@@ -1919,7 +1929,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-05 19:42'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-05 20:47'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -2357,9 +2367,10 @@ const IDLE_WARN_MS=IDLE_MS-30*1000; let IDLE_WARN=null, IDLE_SLEPT=false;
 function idleWarnOpen(n){
   if(!IDLE_WARN){
     const ov=document.createElement('div'); ov.className='dlg noprint'; ov.setAttribute('data-idlewarn','1');
-    ov.innerHTML=`<div class="dlgbox" role="alertdialog" aria-modal="true" aria-labelledby="idleWH" aria-describedby="idleWM">
+    ov.innerHTML=`<div class="dlgbox idlew" role="alertdialog" aria-modal="true" aria-labelledby="idleWH" aria-describedby="idleWM">
       <div class="dlgh" id="idleWH">${esc(t('Είσαι ακόμα εδώ;'))}</div>
       <div class="dlgm" id="idleWM">${esc(t('Λόγω αδράνειας, η οθόνη κλείνει σε {n} δευτερόλεπτα.',{n:'\u0001'})).replace('\u0001',`<b id="idleWN">${n}</b>`)} ${esc(t('Άγγιξε, πάτησε ένα πλήκτρο ή κούνησε το ποντίκι για να συνεχίσεις.'))}</div>
+      <div class="idlebar" aria-hidden="true"><i style="animation-duration:${n}s"></i></div>
       <div class="dlgb"><button class="btn p" id="idleWOk">${esc(t('Συνέχεια'))}</button></div></div>`;
     const w={ov, prev:document.activeElement, inert:[]};
     [...((document.body&&document.body.children)||[])].forEach(c=>{ if(!c.inert){ try{ c.inert=true; w.inert.push(c) }catch(e){} } });
@@ -24066,9 +24077,13 @@ const efdMyDuty=(parts,L)=>{ const me=ME&&ME.person_id; const x=me&&parts.find(y
 const efdCookOnly=(e,parts)=>!!(ME&&ME.person_id)&&!isAdminUI()&&ME.person_id!==e.arxigos_id&&efdMyDuty(parts,EFD_COOK)&&!efdMyDuty(parts,[EFD_FA]);
 async function efdDietMany(e,list,purpose){
   const out={}, bad=[]; let no=0;
-  const {data,error}=await sb.rpc('form_diatrofika_drasis',{p_event:e.id,p_purpose:purpose});
-  if(error){ list.forEach(x=>{ no++; bad.push({id:x.p.id,why:efdWhy(error)}) }); return {med:out,no,bad}; }
-  (data||[]).forEach(r=>{ out[r.person_id]=Object.assign(out[r.person_id]||{},r.diatrofika||{}) });
+  const [kr,fr]=await Promise.all([sb.rpc('kartela_diatrofika_drasis',{p_event:e.id,p_purpose:purpose}),sb.rpc('form_diatrofika_drasis',{p_event:e.id,p_purpose:purpose})]);
+  const has=v=>v!=null&&v!==false&&v!=='', covered={};
+  (kr.data||[]).forEach(r=>{ covered[r.person_id]=1; out[r.person_id]=Object.assign({},r); });
+  (fr.data||[]).forEach(r=>{ const f=r.diatrofika||{}, m=out[r.person_id]=out[r.person_id]||{}; covered[r.person_id]=1;
+    Object.keys(f).forEach(k=>{ if(!has(m[k])&&has(f[k]))m[k]=f[k]; }); });
+  const err=kr.error||fr.error;
+  if(err)list.forEach(x=>{ if(!covered[x.p.id]){ no++; bad.push({id:x.p.id,why:efdWhy(err)}) } });
   return {med:out,no,bad};
 }
 async function efdPrep(e,parts,who,purpose,btn){
@@ -27313,20 +27328,27 @@ async function apCrop(f){
     ov.innerHTML=`<div class="dlgbox" role="dialog" aria-modal="true" aria-label="${esc(t('Κόψιμο απόδειξης'))}" style="max-width:min(600px,96vw)">
       <div class="dim" style="font-size:12.5px;margin-bottom:6px">${esc(t('Σύρε τις 4 γωνίες στις άκρες της απόδειξης — ισιώνει σαν σκαναρισμένη.'))}</div>
       <canvas id="apCv" style="max-width:100%;touch-action:none;display:block;margin:auto"></canvas>
-      <div class="dlgb" style="flex-wrap:wrap"><button class="btn gh" data-c="rot">↻ ${esc(t('Περιστροφή'))}</button>
+      <div class="dim" style="font-size:11.5px;margin-top:6px">${esc(t('Εδώ η φωτογραφία φαίνεται σε χαμηλότερη ποιότητα, μόνο για να γίνεται γρήγορα η επεξεργασία — αποθηκεύεται σε πολύ καλύτερη.'))}</div>
+      <div class="dlgb" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn gh" data-c="rot">↻ ${esc(t('Περιστροφή'))}</button>
         <button class="btn gh" data-c="skip">${esc(t('Χωρίς κόψιμο'))}</button><button class="btn gh" data-c="no">${esc(t('Άκυρο'))}</button>
         <button class="btn p" data-c="ok">✓ ${esc(t('Εφαρμογή'))}</button></div></div>`;
     document.body.appendChild(ov);
     const cv=ov.querySelector('#apCv');
+    const apLoupe=(x,p)=>{ const R=56, z=3, cx=(p.x*disp<cv.width/2)?cv.width-R-6:R+6, cy=R+6, r0=R/(disp*z);
+      x.save(); x.beginPath(); x.arc(cx,cy,R,0,7); x.clip(); x.fillRect(cx-R,cy-R,2*R,2*R);
+      x.drawImage(src,p.x-r0,p.y-r0,2*r0,2*r0,cx-R,cy-R,2*R,2*R); x.restore();
+      x.lineWidth=3; x.beginPath(); x.arc(cx,cy,R,0,7); x.stroke();
+      x.lineWidth=1.5; x.beginPath(); x.moveTo(cx-10,cy); x.lineTo(cx+10,cy); x.moveTo(cx,cy-10); x.lineTo(cx,cy+10); x.stroke(); };
     const draw=()=>{ disp=Math.min(Math.min((window.innerWidth||600)-60,540)/sw,((window.innerHeight||700)-220)/sh); if(!(disp>0)) disp=1;
       cv.width=Math.round(sw*disp); cv.height=Math.round(sh*disp); const x=cv.getContext('2d'); x.drawImage(src,0,0,cv.width,cv.height);
       x.strokeStyle='rgba(28,97,172,.95)'; x.lineWidth=2; x.beginPath(); pts.forEach((p,i)=>i?x.lineTo(p.x*disp,p.y*disp):x.moveTo(p.x*disp,p.y*disp)); x.closePath(); x.stroke();
       x.fillStyle='rgba(28,97,172,.12)'; x.fill();
-      pts.forEach(p=>{ x.beginPath(); x.arc(p.x*disp,p.y*disp,12,0,7); x.fillStyle='#fff'; x.fill(); x.lineWidth=3; x.strokeStyle='#1C61AC'; x.stroke(); }); };
+      pts.forEach(p=>{ x.beginPath(); x.arc(p.x*disp,p.y*disp,12,0,7); x.fillStyle='#fff'; x.fill(); x.lineWidth=3; x.strokeStyle='#1C61AC'; x.stroke(); });
+      if(drag>=0) apLoupe(x,pts[drag]); };
     const at=ev=>{ const r=cv.getBoundingClientRect(); return {x:(ev.clientX-r.left)/disp, y:(ev.clientY-r.top)/disp} };
-    cv.onpointerdown=ev=>{ ev.preventDefault(); const q=at(ev); let bi=-1, bd=1e9; pts.forEach((p,i)=>{ const d=Math.hypot(p.x-q.x,p.y-q.y); if(d<bd){bd=d;bi=i} }); if(bd*disp<44) drag=bi; };
+    cv.onpointerdown=ev=>{ ev.preventDefault(); const q=at(ev); let bi=-1, bd=1e9; pts.forEach((p,i)=>{ const d=Math.hypot(p.x-q.x,p.y-q.y); if(d<bd){bd=d;bi=i} }); if(bd*disp<44){ drag=bi; draw(); } };
     cv.onpointermove=ev=>{ if(drag<0) return; ev.preventDefault(); const q=at(ev); pts[drag]={x:Math.max(0,Math.min(sw,q.x)), y:Math.max(0,Math.min(sh,q.y))}; draw(); };
-    cv.onpointerup=cv.onpointercancel=()=>{ drag=-1 };
+    cv.onpointerup=cv.onpointercancel=()=>{ drag=-1; draw(); };
     const done=v=>{ ov.remove(); res(v) };
     ov.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{ const c=b.dataset.c;
       if(c==='rot'){ const n=document.createElement('canvas'); n.width=sh; n.height=sw; const x=n.getContext('2d'); x.translate(sh/2,sw/2); x.rotate(Math.PI/2); x.drawImage(src,-sw/2,-sh/2);
@@ -27440,7 +27462,7 @@ function apOverHTML(e,X,ro){
   const S=X.st, Dv=AP2.derive, T=Dv.totals(S), bal=Dv.balances(S), owed=Dv.owed(S), unp=Dv.unpaidList(S);
   const PS=Dv.pendingSubs(S), pend=Dv.subs(S).filter(s=>s.status==='pending').length, tasks=Dv.tasks(S).filter(x=>x.status==='pending').length;
   const nophoto=Dv.expenses(S).filter(x=>!Dv.receiptsOf(S,x.id).some(r=>(r.photos||[]).length)).length;
-  const tile=(l,v,c,go,sub)=>`<button class="tile"${go?` data-apgo="${go}"`:''} style="text-align:left"><div class="k">${esc(l)}</div><div class="v"${c?` style="color:${c}"`:''}>${esc(apE(v))}</div>${sub?`<div class="dim" style="font-size:12px;margin-top:2px">${esc(t('Εγκεκριμένες {a} · προς έγκριση {b}',{a:apE(sub.a),b:apE(sub.b)}))}</div>`:''}</button>`;
+  const tile=(l,v,c,go,sub)=>`<button class="tile"${go?` data-apgo="${go}"`:''} style="text-align:left"><div class="k">${esc(l)}</div><div class="v"${c?` style="color:${c}"`:''}>${esc(apE(v))}</div>${sub?`<div class="dim" style="font-size:12px;margin-top:2px">${esc(sub.s||t('Εγκεκριμένες {a} · προς έγκριση {b}',{a:apE(sub.a),b:apE(sub.b)}))}</div>`:''}</button>`;
   const start=!bal.length&&!ro?`<div class="card pad" style="margin-bottom:12px"><strong>${esc(t('Ξεκίνα από τα πορτοφόλια'))}</strong>
       <div class="dim" style="font-size:12.5px;margin:4px 0 10px">${esc(t('Πού βρίσκονται τα λεφτά της δράσης; Συνήθως στην τράπεζα του Συστήματος και σε 1–2 προσωπικά πορτοφόλια (π.χ. «Revolut Ανδρέα»).'))}</div>
       <button class="btn p sm" data-apbank>+ ${esc(AP_BANK())}</button> <button class="btn sm" data-apgo="wal">+ ${esc(t('Άλλο πορτοφόλι'))}</button></div>`:'';
@@ -27449,7 +27471,7 @@ function apOverHTML(e,X,ro){
   const orph=Dv.plans(S,X.bud.lines).orphans.length, any=nophoto||owed.length||unp.length||pend||tasks||orph;
   return `${start}
     <div class="tiles" style="margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${tile(t('Μπήκαν'),T.income,'','src')}${tile(t('Ξοδέψαμε'),T.expenses,'','exp')}
-      ${tile(t('Μένουν'),T.free,T.free<0?'var(--bad)':'')}${tile(t('Οφειλές'),AP2.util.r2(T.debts+PS.debts),(T.debts||PS.debts)?'var(--warn)':'','exp',PS.debts?{a:T.debts,b:PS.debts}:null)}</div>
+      ${tile(t('Μένουν'),T.free,T.free<0?'var(--bad)':'',null,PS.amount?{s:t('Αν εγκριθούν όλες οι προς έγκριση: {x}',{x:apE(AP2.util.r2(T.free-PS.amount))})}:null)}${tile(t('Οφειλές'),AP2.util.r2(T.debts+PS.debts),(T.debts||PS.debts)?'var(--warn)':'','exp',PS.debts?{a:T.debts,b:PS.debts}:null)}</div>
     ${T.refundable?`<div class="dim" style="font-size:12.5px;margin:-4px 0 12px">${esc(t('Από όσα μπήκαν, {x} επιστρέφονται (π.χ. απόθεμα Ε.Π.Σ.) — το «Μένουν» τα έχει ήδη αφαιρέσει.',{x:apE(T.refundable)}))}</div>`:''}
     ${T.debts?`<div class="dim" style="font-size:12.5px;margin:-4px 0 12px">${esc(t('Στα πορτοφόλια τώρα {a} · οφειλές {b} (σε πρόσωπα {c}, απλήρωτα τιμολόγια {d}) — το «Μένουν» είναι μετά τη διευθέτηση.',{a:apE(T.accountsTotal),b:apE(T.debts),c:apE(T.unsettled),d:apE(T.unpaid)}))}</div>`:''}
     ${PS.amount?`<div class="dim" style="font-size:12.5px;margin:-4px 0 12px">${esc(t('Προς έγκριση {p}: θα γίνουν οφειλές {d}, από χρήματα της δράσης {f}. Αν εγκριθούν όλες — οφειλές {D}, μένουν {F}.',{p:apE(PS.amount),d:apE(PS.debts),f:apE(PS.fund),D:apE(AP2.util.r2(T.debts+PS.debts)),F:apE(AP2.util.r2(T.free-PS.amount))}))}${PS.noAmount?' '+esc(PS.noAmount===1?t('(1 υποβολή χωρίς ποσό δεν υπολογίζεται)'):t('({n} υποβολές χωρίς ποσό δεν υπολογίζονται)',{n:PS.noAmount})):''}</div>`:''}
@@ -27533,7 +27555,8 @@ function apRcRow(r){
       <input class="ap-amt" inputmode="decimal" placeholder="${esc(t('Ποσό €'))}" value="${r&&r.amount!=null&&r.amount!==''?esc(String(r.amount).replace('.',',')):''}" style="max-width:120px">
       ${(r&&r.photos||[]).map((p,i)=>`<button type="button" class="btn sm gh" data-apph="${esc(p)}">📷 ${i+1}</button>`).join('')}
       <label class="btn sm">📷 ${esc(t('Φωτογραφία'))}<input type="file" class="ap-ph" accept="image/*,application/pdf" multiple hidden></label>
-      <span class="dim ap-phn" style="font-size:12px"></span></div>`;
+      <span class="dim ap-phn" style="font-size:12px"></span>
+      <button type="button" class="btn sm gh ap-rcx" aria-label="${esc(t('Αφαίρεση αυτής της απόδειξης'))}" title="${esc(t('Αφαίρεση αυτής της απόδειξης'))}">✕</button></div>`;
 }
 function apProvBox(X){
   const S=X.st, Dv=AP2.derive, P=Dv.plans(S,X.bud.lines), other=Dv.allocMap(S,APFORM.id), cov=APFORM.covers||[];
@@ -27649,10 +27672,16 @@ function apExpFormWire(e,X){
   cnt(); amts(); apProvWire(X);
   const cs=$('apCS'); if(cs) cs.onchange=()=>{ const n=cs.value==='__new', i=$('apC'); i.style.display=n?'':'none'; if(n) i.focus(); };
   $('apAddRc').onclick=()=>{ $('apRcs').insertAdjacentHTML('beforeend',apRcRow(null)); cnt(); amts(); };
+  $('apRcs').addEventListener('click',x=>{ const b=x.target.closest&&x.target.closest('.ap-rcx'); if(!b) return;
+    const row=b.closest('.ap-rc'), live=[...document.querySelectorAll('#apRcs .ap-rc')].filter(r=>r.dataset.void!=='1'), m=$('apMsg');
+    if(live.length<=1){ if(m){ m.style.color='var(--bad)'; m.textContent=t('Πρέπει να μείνει τουλάχιστον μία απόδειξη — για να φύγει όλο το έξοδο, χρησιμοποίησε τον κάδο.'); } return; }
+    if(row.dataset.rid){ row.dataset.void='1'; row.style.display='none'; if(m){ m.style.color=''; m.textContent=t('Η απόδειξη θα αφαιρεθεί όταν πατήσεις «Αποθήκευση».'); } }
+    else { row.remove(); if(m) m.textContent=''; } });
   $('apCancel').onclick=()=>{ APFORM=null; apRender(e) };
   $('apSave').onclick=async()=>{
     const m=$('apMsg'), sel=$('apA').value, owe=sel==='__owe', unp=sel==='__unpaid';
-    const rows=[...document.querySelectorAll('#apRcs .ap-rc')].map(r=>{ let keep=[]; try{ keep=JSON.parse(r.dataset.ph||'[]') }catch(x){}
+    const voids=[...document.querySelectorAll('#apRcs .ap-rc[data-void="1"]')].map(r=>r.dataset.rid).filter(Boolean);
+    const rows=[...document.querySelectorAll('#apRcs .ap-rc')].filter(r=>r.dataset.void!=='1').map(r=>{ let keep=[]; try{ keep=JSON.parse(r.dataset.ph||'[]') }catch(x){}
       const raw=r.querySelector('.ap-amt').value; return {id:r.dataset.rid, amt:apNum(raw), why:apMoneyMsg(raw), files:r.querySelector('.ap-ph').files, keep}; });
     if(rows.some(r=>isNaN(r.amt))){ m.style.color='var(--bad)'; m.textContent=(rows.find(r=>isNaN(r.amt)&&r.why)||{}).why||t('Γράψε ποσό σε κάθε απόδειξη.'); return; }
     if(owe&&!$('apW').value.trim()){ m.style.color='var(--bad)'; m.textContent=t('Γράψε σε ποιον χρωστάμε.'); return; }
@@ -27675,6 +27704,7 @@ function apExpFormWire(e,X){
         if(o.amount!==r.amt) ch.amount=r.amt; if(ph.length) ch.photos=[...(o.photos||[]),...ph]; if((o.date||'')!==f.date) ch.date=f.date;
         if(Object.keys(ch).length) items.push(['receipt.edit',{id:r.id,...ch}]); }
     }
+    voids.forEach(id=>items.push(['receipt.void',{id}]));
     if(F.fromSub) items.push(['submit.decide',{id:F.fromSub, status:'approved', expense:eid}]);
     if(!items.length){ APFORM=null; apRender(e); return; }
     if(await apSend(e,items)){ APFORM=null; if(F.fromSub) APSUB='sub'; apRender(e); apToast(F.fromSub?t('Εγκρίθηκε — έγινε έξοδο'):t('Αποθηκεύτηκε')); } else { const b=$('apSave'); if(b) b.disabled=false; }
