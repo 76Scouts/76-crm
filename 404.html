@@ -1941,7 +1941,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-07 12:40'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-07 23:17'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -5824,10 +5824,24 @@ const fsize=n=>!n?'':n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':(n/104857
 const fileIcon=m=>/pdf/i.test(m||'')?'book':/image/i.test(m||'')?'award':'book';
 const fileErr=e=>/not.?found/i.test(String((e&&e.message)||e||''))
   ?t('δεν έχεις πρόσβαση σε αυτό το χαρτί (ή δεν υπάρχει πια)'):String((e&&e.message)||'');
+const DOC_YGEIA=/(ιατρικ|υγεία|υγειας|υγείας)/i;
+async function docYgeiaLog(path){
+  try{
+    if(!path||String(path).startsWith('drive:')||isAdminUI())return false;
+    const d=(D.doc||[]).find(x=>x.path===path||x.original_path===path);
+    if(d?!DOC_YGEIA.test(String(d.kind||'')):/^(templates|ann|events|vehicles|certs|certs-import)\//.test(String(path)))return false;
+    const pid=d&&d.person_id, me=ME.person_id;
+    if(pid&&(pid===me||(D.cl||[]).some(c=>c.carer_id===me&&c.member_id===pid&&!c.valid_to)))return false;
+    if(!pid&&me&&String(path).includes(me))return false;
+    const {data}=await sb.rpc('vevaiosi_anoigma_log',{p_path:path});
+    return data===true;
+  }catch(e){return false}
+}
 async function docOpen(path){
   if(String(path).startsWith('drive:')){
     window.open('https://drive.google.com/file/d/'+String(path).slice(6)+'/view','_blank','noopener');return;}
   const w=window.open('','_blank');
+  await docYgeiaLog(path);
   const {data,error}=await sb.storage.from('e76').createSignedUrl(path,120);
   if(error||!data){ if(w)w.close(); return toast('Δεν άνοιξε: '+fileErr(error)) }
   if(w){ try{w.opener=null}catch(e){} w.location.replace(data.signedUrl); }
@@ -5854,6 +5868,7 @@ async function docPreview(list,ix){
   document.body.appendChild(ov);
 
   async function sign(p,dl){
+    await docYgeiaLog(p);    
     const {data,error}=await sb.storage.from('e76')
       .createSignedUrl(p,300,dl?{download:dl}:undefined);
     if(error||!data)throw new Error((error&&error.message)||'άγνωστο σφάλμα');
@@ -8249,7 +8264,10 @@ async function openSynod(id){
 ''}
       ${ ''}
       ${decs.some(d=>!SYN_OWN.includes(d.kind))?decs.filter(d=>!SYN_OWN.includes(d.kind)).map(d=>`<div style="border-bottom:1px solid var(--line);padding:8px 0">
-          <b style="font-size:13.5px">${d.seq||''}. ${esc(d.topic)}</b>
+          <div style="display:flex;gap:6px;align-items:flex-start"><b style="font-size:13.5px;flex:1">${d.seq||''}. ${esc(d.topic)}</b>
+            ${
+''}
+            ${canWriteSynod(s)&&st!==dv('Ολοκληρωμένη')&&!s.archived_at?`<button class="btn sm gh" data-dcdel="${d.id}" title="${t('Αφαίρεση θέματος')}" aria-label="${t('Αφαίρεση θέματος')}: ${esc(d.topic)}">✕</button>`:''}</div>
           ${d.note?`<div class="dim" style="font-size:11.5px;margin-top:2px">${esc(d.note)}</div>`:''}
           ${canWriteSynod(s)&&live?`<textarea class="dcM" data-d="${d.id}" rows="2"
               placeholder="Πρακτικό — τι ειπώθηκε, τι αποφασίστηκε"
@@ -8503,6 +8521,21 @@ async function openSynod(id){
     if(error)return toast(error.message);
     (D.synd=D.synd||[]).push(data); openSynod(id);
   };
+  document.querySelectorAll('[data-dcdel]').forEach(b=>b.onclick=async()=>{
+    const d=decs.find(x=>x.id===b.dataset.dcdel); if(!d)return;
+    if(!navigator.onLine)return toast(t('Η αφαίρεση θέματος θέλει σύνδεση'));
+    const msg=t('Αφαίρεση θέματος')+' «'+d.topic+'»;'+(String(d.decision||'').trim()?'\n\n'+t('Έχει ήδη γραμμένο πρακτικό — θα χαθεί κι αυτό.'):'');
+    if(!await uiAsk(msg))return;
+    const {data,error}=await sb.from('synod_decision').delete().eq('id',d.id).select('id');
+    if(error)return toast(error.message);
+    if(!(data||[]).length)return toast(t('Δεν αφαιρέθηκε — δεν γράφεις σε αυτή τη Σύνοδο'));
+    D.synd=(D.synd||[]).filter(x=>x.id!==d.id);
+    for(const x of decs.filter(x=>x.id!==d.id&&(x.seq||0)>(d.seq||0))){
+      const n=(x.seq||0)-1, r=await sb.from('synod_decision').update({seq:n}).eq('id',x.id);
+      if(!r.error)x.seq=n;
+    }
+    saveCache(); toast(t('Το θέμα αφαιρέθηκε')); openSynod(id);
+  });
   PRO.kaSynodWire(s,id);
 }
 
