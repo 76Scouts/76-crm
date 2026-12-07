@@ -1941,7 +1941,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-07 11:37'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-07 12:40'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -3203,6 +3203,7 @@ const M76=(()=>{
   return {person,fromText,match,sim,canon,phon,ratio};
 })();
 
+const canSeeSensitive=()=>isAdminUI();
 const SECCFG=()=>(D.sc||[]).filter(s=>s.active!==false).sort((a,b)=>(a.seq||0)-(b.seq||0));
 const SECS_FALLBACK=['Σύστημα','Αγέλη','Ομάδα','Κοινότητα','Δίκτυο'];
 const SECTION_ENUM=['Μικρή Αγέλη','Αγέλη','Ομάδα','Κοινότητα','Δίκτυο','Σύστημα','Εφορεία','Γονείς'];
@@ -7236,7 +7237,6 @@ const DIOIK=Object.freeze({
   meGone:(...a)=>meGone(...a),                
   expiryItems:(...a)=>expiryItems(...a),      
   inboxCounts:(...a)=>inboxCounts(...a),      
-  annSheet:(...a)=>annSheet(...a),            
   syReset:(...a)=>syReset(...a),             
 });
 let INSEC='Αγέλη';
@@ -16298,7 +16298,7 @@ function licWarEdit(pid,code){
   const p=D.bh.find(b=>b.id===pid); if(!p||!isAdminUI())return;
   const w=licWar(pid)||licWarRej(pid), cur=!w?'wait':warRejected(w)?'rej':w.start_date?'ok':'wait', today=isoLocal(new Date());
   const typ=(w&&w.warrant_type)||(/^A/.test(code||'')?LIC_ED:LIC_AK), L='display:block;width:100%;box-sizing:border-box';
-  const S=annSheet(`<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${esc(nm(p))}</h3>
+  const S=EPIK.annSheet(`<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${esc(nm(p))}</h3>
       <button class="btn sm gh" data-close aria-label="${esc(t('Κλείσιμο'))}">✕</button></div>
     <div class="dim" style="font-size:12.5px;margin:3px 0 0">${esc(roleShort(code)||code||'')} · ${esc(licYear())} · ${t('γράφεται στο ιστορικό υπηρεσίας')}</div>
     <div style="display:grid;gap:10px;margin-top:12px;font-size:13px">
@@ -21637,6 +21637,79 @@ const FORM=Object.freeze({
   esWait:(...a)=>esWait(...a),             
   get PAY_ES(){ return PAY_ES },           
 });
+V.certq=()=>tabView('certq',[
+  {k:'q',   t:'Προς επιβεβαίωση', i:'shield', fn:certqBody,
+   d:'χαρτιά που περιμένουν να τα δεις'},
+  {k:'n91', t:'Ν.91(Ι) — ποιος χάνει τα ιατρικά', i:'lock', fn:n91Body,
+   d:'δοκιμή πριν γίνει προϋπόθεση — τίποτα δεν έχει αλλάξει ακόμη'}]);
+
+
+function dupPairs(){
+  const key=p=>[nameKey(p.first_name||''),nameKey(p.last_name||'')].sort().join('|');
+  const dig=s=>String(s||'').replace(/\D/g,'');
+  const byKey={};
+  (D.bh||[]).forEach(p=>{const k=key(p); if(k.replace(/\|/g,''))(byKey[k]=byKey[k]||[]).push(p)});
+  const out=[];
+  Object.values(byKey).forEach(list=>{
+    if(list.length<2)return;
+    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+      const a=list[i], b=list[j];
+      if(a.same_as===b.id||b.same_as===a.id)continue;           
+      if(a.disambiguation&&b.disambiguation&&a.disambiguation!==b.disambiguation)continue;
+      const sig=['ίδιο όνομα'];
+      if(a.registry_no&&a.registry_no===b.registry_no)         sig.push('ίδιο Α.Μ.');
+      if(dig(a.phone)&&dig(a.phone)===dig(b.phone))            sig.push('ίδιο τηλέφωνο');
+      if(a.email&&b.email&&a.email.toLowerCase()===b.email.toLowerCase()) sig.push('ίδιο email');
+      if(a.father_name&&a.father_name===b.father_name)         sig.push('ίδιος πατέρας');
+      if(a.mother_name&&a.mother_name===b.mother_name)         sig.push('ίδια μητέρα');
+      if((a.kind||'')!==(b.kind||''))                          sig.push('διαφορετική ιδιότητα');
+      out.push({a,b,sig});
+    }
+  });
+  return out.sort((x,y)=>y.sig.length-x.sig.length);
+}
+
+V.dedupe=()=>{
+  const pairs=dupPairs();
+  const dec=JSON.parse(localStorage.getItem('e76:dedupe')||'{}');
+  const open=pairs.filter(p=>!dec[p.a.id+p.b.id]);
+  const info=p=>`<div style="font-size:13.5px"><b class="pn" data-p="${p.id}">${pn(p)}</b></div>
+    <div class="dim" style="font-size:12px">Α.Μ. ${esc(p.registry_no||'—')} · ${esc(p.section||'—')} · ${esc((p.kind||'Βαθμοφόρος'))} · ${esc(p.status||'')}</div>`;
+  $('view').innerHTML=`<div class="card pad" style="margin-bottom:14px">
+      <b>Πιθανές διπλοεγγραφές</b>
+      <div class="muted" style="margin-top:5px;font-size:13.5px">Ταίριασμα σε ονόματα χωρίς τόνους και ανεξάρτητα σειράς, με ενισχυτικά σήματα (Α.Μ., γονείς). <b>Καμία αυτόματη συγχώνευση</b> — η απόφαση είναι δική σου, γιατί δύο άνθρωποι μπορεί να έχουν το ίδιο όνομα.</div>
+      <div style="margin-top:10px"><span class="pill">${open.length} προς έλεγχο</span> <span class="pill">${Object.keys(dec).length} κριμένα</span></div></div>
+    ${open.length?open.slice(0,40).map(pr=>`<div class="card pad" style="margin-bottom:10px">
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
+        <div style="flex:1;min-width:190px">${info(pr.a)}</div>
+        <div style="flex:1;min-width:190px">${info(pr.b)}</div>
+        <div style="flex:0 0 auto;text-align:right">
+          <div class="dim" style="font-size:11.5px;margin-bottom:6px">${pr.sig.map(esc).join(' · ')}</div>
+          <button class="btn sm" data-dd="same" data-k="${pr.a.id+pr.b.id}">Ίδιο πρόσωπο</button>
+          <button class="btn sm" data-dd="diff" data-k="${pr.a.id+pr.b.id}">Διαφορετικά</button></div></div></div>`).join('')
+      :`<div class="uc"><div class="ico">${ic('check',26)}</div><h3>Καμία εκκρεμότητα</h3><p>Δεν εντοπίστηκαν νέες πιθανές διπλοεγγραφές.</p></div>`}`;
+  const ddGone=b=>{ const c=b.closest('.card'); if(c)c.remove();
+    const o=open.filter(p=>!dec[p.a.id+p.b.id]).length, pl=$('view').querySelectorAll('.pill');
+    if(pl[0])pl[0].textContent=o+' '+t('προς έλεγχο'); if(pl[1])pl[1].textContent=Object.keys(dec).length+' '+t('κριμένα'); };
+  document.querySelectorAll('[data-dd]').forEach(b=>b.onclick=async()=>{
+    const pr=open.find(p=>p.a.id+p.b.id===b.dataset.k); if(!pr)return;
+    if(b.dataset.dd==='same'){
+      const par=(pr.a.kind||'')===dv('Γονέας')?pr.a:(pr.b.kind||'')===dv('Γονέας')?pr.b:null, oth=par===pr.a?pr.b:pr.a;
+      if(par&&(oth.kind||'')!==dv('Γονέας')&&!par.same_as&&!oth.same_as){
+        if(!await uiAsk(t('Επιβεβαιώνεις ότι «{a}» (Γονέας) και «{b}» είναι ο ΙΔΙΟΣ άνθρωπος;\n\nΔεν γίνεται συγχώνευση: η καρτέλα-γονέας και τα παιδιά της μένουν όπως είναι — απλώς δηλώνεται ότι είναι το ίδιο πρόσωπο.',{a:nm(par),b:nm(oth)})))return;
+        b.disabled=true;
+        const {data,error}=await sb.from('badgeholders').update({same_as:oth.id}).eq('id',par.id).is('same_as',null).select('id');
+        if(error||!(data||[]).length){ b.disabled=false; return toast(t('Δεν γράφτηκε')+': '+((error&&error.message)||t('η καρτέλα άλλαξε στο μεταξύ'))) }
+        par.same_as=oth.id; saveCache();
+        dec[b.dataset.k]='same'; localStorage.setItem('e76:dedupe',JSON.stringify(dec)); ddGone(b);
+        undoBar(t('Ίδιο πρόσωπο')+': '+nm(par)+' = '+nm(oth), ()=>undoRow('badgeholders', par.id, {same_as:null}, par));
+        return;
+      }
+    }
+    dec[b.dataset.k]=b.dataset.dd; localStorage.setItem('e76:dedupe',JSON.stringify(dec));
+    if(b.dataset.dd==='same')toast('Σημειώθηκε — η συγχώνευση γίνεται χειροκίνητα με έλεγχο');
+    ddGone(b);});
+};
 async function remDueBody(){
   $('view').innerHTML='<div class="card pad dim">Υπολογισμός…</div>';
   const on=(D.st||[]).find(x=>x.k==='reminders_enabled');
@@ -21872,79 +21945,6 @@ V.reminders=()=>tabView('reminders',[
   {k:'sent', t:'Τι έφυγε',           i:'mail',  fn:remSentBody,  d:'το ιστορικό, με παραλήπτη και κατάσταση'},
   {k:'rules',t:'Κανόνες & κείμενα',  i:'cog',   fn:remRulesBody, d:'πότε φεύγει το καθένα και τι λέει'}]);
 
-V.certq=()=>tabView('certq',[
-  {k:'q',   t:'Προς επιβεβαίωση', i:'shield', fn:certqBody,
-   d:'χαρτιά που περιμένουν να τα δεις'},
-  {k:'n91', t:'Ν.91(Ι) — ποιος χάνει τα ιατρικά', i:'lock', fn:n91Body,
-   d:'δοκιμή πριν γίνει προϋπόθεση — τίποτα δεν έχει αλλάξει ακόμη'}]);
-
-
-function dupPairs(){
-  const key=p=>[nameKey(p.first_name||''),nameKey(p.last_name||'')].sort().join('|');
-  const dig=s=>String(s||'').replace(/\D/g,'');
-  const byKey={};
-  (D.bh||[]).forEach(p=>{const k=key(p); if(k.replace(/\|/g,''))(byKey[k]=byKey[k]||[]).push(p)});
-  const out=[];
-  Object.values(byKey).forEach(list=>{
-    if(list.length<2)return;
-    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
-      const a=list[i], b=list[j];
-      if(a.same_as===b.id||b.same_as===a.id)continue;           
-      if(a.disambiguation&&b.disambiguation&&a.disambiguation!==b.disambiguation)continue;
-      const sig=['ίδιο όνομα'];
-      if(a.registry_no&&a.registry_no===b.registry_no)         sig.push('ίδιο Α.Μ.');
-      if(dig(a.phone)&&dig(a.phone)===dig(b.phone))            sig.push('ίδιο τηλέφωνο');
-      if(a.email&&b.email&&a.email.toLowerCase()===b.email.toLowerCase()) sig.push('ίδιο email');
-      if(a.father_name&&a.father_name===b.father_name)         sig.push('ίδιος πατέρας');
-      if(a.mother_name&&a.mother_name===b.mother_name)         sig.push('ίδια μητέρα');
-      if((a.kind||'')!==(b.kind||''))                          sig.push('διαφορετική ιδιότητα');
-      out.push({a,b,sig});
-    }
-  });
-  return out.sort((x,y)=>y.sig.length-x.sig.length);
-}
-
-V.dedupe=()=>{
-  const pairs=dupPairs();
-  const dec=JSON.parse(localStorage.getItem('e76:dedupe')||'{}');
-  const open=pairs.filter(p=>!dec[p.a.id+p.b.id]);
-  const info=p=>`<div style="font-size:13.5px"><b class="pn" data-p="${p.id}">${pn(p)}</b></div>
-    <div class="dim" style="font-size:12px">Α.Μ. ${esc(p.registry_no||'—')} · ${esc(p.section||'—')} · ${esc((p.kind||'Βαθμοφόρος'))} · ${esc(p.status||'')}</div>`;
-  $('view').innerHTML=`<div class="card pad" style="margin-bottom:14px">
-      <b>Πιθανές διπλοεγγραφές</b>
-      <div class="muted" style="margin-top:5px;font-size:13.5px">Ταίριασμα σε ονόματα χωρίς τόνους και ανεξάρτητα σειράς, με ενισχυτικά σήματα (Α.Μ., γονείς). <b>Καμία αυτόματη συγχώνευση</b> — η απόφαση είναι δική σου, γιατί δύο άνθρωποι μπορεί να έχουν το ίδιο όνομα.</div>
-      <div style="margin-top:10px"><span class="pill">${open.length} προς έλεγχο</span> <span class="pill">${Object.keys(dec).length} κριμένα</span></div></div>
-    ${open.length?open.slice(0,40).map(pr=>`<div class="card pad" style="margin-bottom:10px">
-      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
-        <div style="flex:1;min-width:190px">${info(pr.a)}</div>
-        <div style="flex:1;min-width:190px">${info(pr.b)}</div>
-        <div style="flex:0 0 auto;text-align:right">
-          <div class="dim" style="font-size:11.5px;margin-bottom:6px">${pr.sig.map(esc).join(' · ')}</div>
-          <button class="btn sm" data-dd="same" data-k="${pr.a.id+pr.b.id}">Ίδιο πρόσωπο</button>
-          <button class="btn sm" data-dd="diff" data-k="${pr.a.id+pr.b.id}">Διαφορετικά</button></div></div></div>`).join('')
-      :`<div class="uc"><div class="ico">${ic('check',26)}</div><h3>Καμία εκκρεμότητα</h3><p>Δεν εντοπίστηκαν νέες πιθανές διπλοεγγραφές.</p></div>`}`;
-  const ddGone=b=>{ const c=b.closest('.card'); if(c)c.remove();
-    const o=open.filter(p=>!dec[p.a.id+p.b.id]).length, pl=$('view').querySelectorAll('.pill');
-    if(pl[0])pl[0].textContent=o+' '+t('προς έλεγχο'); if(pl[1])pl[1].textContent=Object.keys(dec).length+' '+t('κριμένα'); };
-  document.querySelectorAll('[data-dd]').forEach(b=>b.onclick=async()=>{
-    const pr=open.find(p=>p.a.id+p.b.id===b.dataset.k); if(!pr)return;
-    if(b.dataset.dd==='same'){
-      const par=(pr.a.kind||'')===dv('Γονέας')?pr.a:(pr.b.kind||'')===dv('Γονέας')?pr.b:null, oth=par===pr.a?pr.b:pr.a;
-      if(par&&(oth.kind||'')!==dv('Γονέας')&&!par.same_as&&!oth.same_as){
-        if(!await uiAsk(t('Επιβεβαιώνεις ότι «{a}» (Γονέας) και «{b}» είναι ο ΙΔΙΟΣ άνθρωπος;\n\nΔεν γίνεται συγχώνευση: η καρτέλα-γονέας και τα παιδιά της μένουν όπως είναι — απλώς δηλώνεται ότι είναι το ίδιο πρόσωπο.',{a:nm(par),b:nm(oth)})))return;
-        b.disabled=true;
-        const {data,error}=await sb.from('badgeholders').update({same_as:oth.id}).eq('id',par.id).is('same_as',null).select('id');
-        if(error||!(data||[]).length){ b.disabled=false; return toast(t('Δεν γράφτηκε')+': '+((error&&error.message)||t('η καρτέλα άλλαξε στο μεταξύ'))) }
-        par.same_as=oth.id; saveCache();
-        dec[b.dataset.k]='same'; localStorage.setItem('e76:dedupe',JSON.stringify(dec)); ddGone(b);
-        undoBar(t('Ίδιο πρόσωπο')+': '+nm(par)+' = '+nm(oth), ()=>undoRow('badgeholders', par.id, {same_as:null}, par));
-        return;
-      }
-    }
-    dec[b.dataset.k]=b.dataset.dd; localStorage.setItem('e76:dedupe',JSON.stringify(dec));
-    if(b.dataset.dd==='same')toast('Σημειώθηκε — η συγχώνευση γίνεται χειροκίνητα με έλεγχο');
-    ddGone(b);});
-};
 
 const PAN_SECS=()=>[dv('Αγέλη'),dv('Ομάδα'),dv('Κοινότητα'),dv('Δίκτυο')];
 const PAN_WHO=()=>[{k:'par',t:t('Γονείς')},{k:'led',t:t('Βαθμοφόροι')},{k:'mem',t:t('Μέλη με λογαριασμό')}];
@@ -30458,7 +30458,7 @@ function mThRow(th){
     <span class="dim mtN" style="font-size:12px;flex-basis:100%">${th?pln(mThCount(th),t('συγκέντρωση'),t('συγκεντρώσεις')):t('νέο θέμα')}</span></div>`;
 }
 function mThEditor(sec,onClose){
-  const S=DIOIK.annSheet(`<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${t('Μηνιαία θέματα')} · ${esc(sec)} · ${esc(YEAR)}</h3>
+  const S=EPIK.annSheet(`<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${t('Μηνιαία θέματα')} · ${esc(sec)} · ${esc(YEAR)}</h3>
       <button class="btn sm" data-close>${t('Κλείσιμο')}</button></div>
     <div class="dim" style="font-size:12.5px;margin:6px 0 4px">${t('Κάθε θέμα γράφεται μία φορά, με διάρκεια. Οι συγκεντρώσεις του διαστήματος το παίρνουν μόνες τους — εκτός από όσες σημειώσεις «χωρίς θέμα».')}</div>
     <div id="mThRows">${mThList(sec).map(mThRow).join('')}</div>
@@ -31626,6 +31626,30 @@ function leadFA(pid){
   return {h, y, x};
 }
 
+function personMatch(p,q){
+  if(!q)return true;
+  const k=nameKey(q), d=digits(q);
+  if(nameKey(nm(p)).includes(k))return true;
+  if(p.scout_name&&nameKey(p.scout_name).includes(k))return true;
+  if(p.nickname&&nameKey(p.nickname).includes(k))return true;
+  if(d.length>=3){
+    if(digits(p.registry_no).includes(d))return true;
+    if(digits(p.phone).includes(d))return true;
+    if(digits(p.home_phone).includes(d))return true;
+    const gu=gOf(p.registry_no)||{};
+    if(digits(gu.father_mobile).includes(d)||digits(gu.mother_mobile).includes(d))return true;
+    if((D.ecs||[]).some(e=>e.person_id===p.id&&digits(e.phone).includes(d)))return true;
+  }
+  if(q.includes('@')||k.length>=3){
+    const em=String(q).toLowerCase();
+    if((p.email||'').toLowerCase().includes(em))return true;
+    if((D.pe||[]).some(e=>e.person_id===p.id&&(e.address||'').toLowerCase().includes(em)))return true;
+    const gu=gOf(p.registry_no)||{};
+    if((gu.father_email||'').toLowerCase().includes(em)||(gu.mother_email||'').toLowerCase().includes(em))return true;
+  }
+  if(d.length>=5&&canSeeSensitive()&&ADTHIT&&ADTQ===d&&ADTHIT.has(p.id))return true;
+  return false;
+}
 const CT_LEGAL=new Set([dv('Κηδεμόνας'),dv('Θετή μητέρα'),dv('Θετός πατέρας'),dv('Ανάδοχος')]);
 const ctFold=x=>latin(String(x||'')).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z]/g,'');
 function ctSameSur(a,b){ a=ctFold(a); b=ctFold(b); if(!a||!b)return false; if(a===b)return true;
@@ -32301,6 +32325,7 @@ const MEL=Object.freeze({
   sgRoles:(...a)=>sgRoles(...a),             
   sgSortGroups:(...a)=>sgSortGroups(...a),   
   sgKidSort:(...a)=>sgKidSort(...a),         
+  personMatch:(...a)=>personMatch(...a),   
   regMissing:(...a)=>regMissing(...a),       
   honoursBody:(...a)=>honoursBody(...a),     
   guardiansBody:(...a)=>guardiansBody(...a), 
@@ -33182,31 +33207,6 @@ function histPassBody(){
   };
 }
 
-function personMatch(p,q){
-  if(!q)return true;
-  const k=nameKey(q), d=digits(q);
-  if(nameKey(nm(p)).includes(k))return true;
-  if(p.scout_name&&nameKey(p.scout_name).includes(k))return true;
-  if(p.nickname&&nameKey(p.nickname).includes(k))return true;
-  if(d.length>=3){
-    if(digits(p.registry_no).includes(d))return true;
-    if(digits(p.phone).includes(d))return true;
-    if(digits(p.home_phone).includes(d))return true;
-    const gu=gOf(p.registry_no)||{};
-    if(digits(gu.father_mobile).includes(d)||digits(gu.mother_mobile).includes(d))return true;
-    if((D.ecs||[]).some(e=>e.person_id===p.id&&digits(e.phone).includes(d)))return true;
-  }
-  if(q.includes('@')||k.length>=3){
-    const em=String(q).toLowerCase();
-    if((p.email||'').toLowerCase().includes(em))return true;
-    if((D.pe||[]).some(e=>e.person_id===p.id&&(e.address||'').toLowerCase().includes(em)))return true;
-    const gu=gOf(p.registry_no)||{};
-    if((gu.father_email||'').toLowerCase().includes(em)||(gu.mother_email||'').toLowerCase().includes(em))return true;
-  }
-  if(d.length>=5&&canSeeSensitive()&&ADTHIT&&ADTQ===d&&ADTHIT.has(p.id))return true;
-  return false;
-}
-const canSeeSensitive=()=>isAdminUI();
 
 const PRO=Object.freeze({
   reqDone:(...a)=>reqDone(...a),             
@@ -33284,7 +33284,7 @@ V.viewas=()=>{
     </div>
     <div class="cgrid" id="vagrid">${(()=>{
       const q=(VAQ||'').trim();
-      const hit=q.length>=2?pool.filter(p=>personMatch(p,q)):pool;
+      const hit=q.length>=2?pool.filter(p=>MEL.personMatch(p,q)):pool;
       return hit.slice(0,400)})().map(p=>{
       const ps=buildPersonas(p);
       const sub=[secOf(p),(myOf(p)||{}).group_name].filter(Boolean).join(' · ');
@@ -34356,10 +34356,10 @@ const EGG=Object.freeze({
   voidReg:(...a)=>voidReg(...a),             
   capT:(...a)=>capT(...a),                   
   wlGrade:(...a)=>wlGrade(...a),             
-  mysysBody:(...a)=>mysysBody(...a),         
-  grantsBody:(...a)=>grantsBody(...a),       
   get WLGR(){ return WLGR },                 
   wlG:(...a)=>wlG(...a),                     
+  mysysBody:(...a)=>mysysBody(...a),         
+  grantsBody:(...a)=>grantsBody(...a),       
 });
 V.forms=()=>tabView('forms',[
   {k:'blank',t:'Κενά πρότυπα',       i:'book', fn:templatesBody, d:'τυπώνεις και συμπληρώνει άνθρωπος'},
@@ -34399,14 +34399,14 @@ V.ledfile=()=>tabView('ledfile',[
   ...(ME.role==='admin'?[{k:'n91m', t:t('Υπενθύμιση Ν91'), i:'mail', fn:n91mBody, d:t('email σε όσους χρειάζονται νέο πιστοποιητικό')}]:[])]);
 
 V.comms=()=>tabView('comms',[
-  {k:'due',  t:'Σήμερα',          i:'alert', fn:remDueBody,   d:'τι θα φύγει σήμερα — δοκιμή, δεν στέλνεται από εδώ'},
-  {k:'held', t:'Περιμένουν',      i:'lock',  fn:remHeldBody,  d:'κρατημένες — φεύγουν μόλις μπει λογαριασμός'},
-  {k:'sent', t:'Τι έφυγε',        i:'mail',  fn:remSentBody,  d:'το ιστορικό, με παραλήπτη και κατάσταση'},
-  {k:'rules',t:'Κανόνες',         i:'cog',   fn:remRulesBody, d:'πότε φεύγει το καθένα και τι λέει'},
+  {k:'due',  t:'Σήμερα',          i:'alert', fn:EPIK.remDueBody,   d:'τι θα φύγει σήμερα — δοκιμή, δεν στέλνεται από εδώ'},
+  {k:'held', t:'Περιμένουν',      i:'lock',  fn:EPIK.remHeldBody,  d:'κρατημένες — φεύγουν μόλις μπει λογαριασμός'},
+  {k:'sent', t:'Τι έφυγε',        i:'mail',  fn:EPIK.remSentBody,  d:'το ιστορικό, με παραλήπτη και κατάσταση'},
+  {k:'rules',t:'Κανόνες',         i:'cog',   fn:EPIK.remRulesBody, d:'πότε φεύγει το καθένα και τι λέει'},
   {k:'forms',t:'Φόρμες',          i:'book',  fn:()=>formcatBody(), d:'οι ζωντανές φόρμες του Smartespot'},
-  {k:'ann',  t:t('Ανακοινώσεις'),  i:'mail',  fn:annEdBody, d:t('γράψε, ενέκρινε, δες πόσοι τις άνοιξαν')},
-  {k:'push', t:t('Στο κινητό'),     i:'mail',  fn:pushAnnBody, d:t('ανακοίνωση με ειδοποίηση στο κινητό — μόνο ο Α.Σ.'), nav:'progfix'},
-  ...(ME.role==='admin'?[{k:'eyx', t:t('Ευχές'), i:'mail', fn:eyxBody, d:t('γενέθλια, Χριστούγεννα, Πρωτοχρονιά — αυτόματα με email')}]:[])]);
+  {k:'ann',  t:t('Ανακοινώσεις'),  i:'mail',  fn:EPIK.annEdBody, d:t('γράψε, ενέκρινε, δες πόσοι τις άνοιξαν')},
+  {k:'push', t:t('Στο κινητό'),     i:'mail',  fn:EPIK.pushAnnBody, d:t('ανακοίνωση με ειδοποίηση στο κινητό — μόνο ο Α.Σ.'), nav:'progfix'},
+  ...(ME.role==='admin'?[{k:'eyx', t:t('Ευχές'), i:'mail', fn:EPIK.eyxBody, d:t('γενέθλια, Χριστούγεννα, Πρωτοχρονιά — αυτόματα με email')}]:[])]);
 
 V.dataqa=()=>tabView('dataqa',[
   {k:'health', t:'Υγεία δεδομένων', i:'shield', fn:()=>healthBody(), d:'τι λείπει ή δεν ταιριάζει'},
@@ -34414,7 +34414,7 @@ V.dataqa=()=>tabView('dataqa',[
   {k:'audit',  t:'Ιστορικό αλλαγών',i:'book',   fn:()=>auditBody(),  d:'ποιος άλλαξε τι και πότε — χωρίς τιμές', nav:'audit'},
   {k:'dedupe', t:'Διπλά πρόσωπα',   i:'users',  fn:()=>dedupeBody(), d:'πρόσωπα που μοιάζουν διπλά — κρίνονται μία φορά', nav:'dedupe'},
   {k:'amb',    t:'Ασαφείς απονομές',i:'award',  fn:ambBody,          d:'«Υπόσχεση» χωρίς τμήμα — ποια είναι Αγέλης, ποια Ομάδας', nav:'progfix'},
-  {k:'sent',   t:t('Απεσταλμένα'), i:'mail', fn:sentBody, d:t('κάθε email που έστειλε το e76 — και όσα απέτυχαν'), nav:'progfix'},
+  {k:'sent',   t:t('Απεσταλμένα'), i:'mail', fn:EPIK.sentBody, d:t('κάθε email που έστειλε το e76 — και όσα απέτυχαν'), nav:'progfix'},
   ...(PA&&PA.k==='dev'?[{k:'fail',   t:'Αποτυχίες & σφάλματα', i:'alert', fn:failBody,   d:'ό,τι αρνήθηκε η βάση και ό,τι «έσκασε» στη συσκευή κάποιου — χωρίς τιμές', nav:'dataqa'}]:[]),
   ...(PA&&PA.k!=='dev'&&ME.role==='admin'&&(D.ph||[]).some(h=>h.person_id===ME.person_id&&!h.valid_to&&h.role_code==='AS')
      ?[{k:'fail', t:t('Αποτυχίες & σφάλματα'), i:'alert', fn:failQBody, d:t('κολλημένες αλλαγές στην ουρά μιας συσκευής — ποιος, πότε, ποια συσκευή, ποιο είδος')}]:[]),
@@ -34990,6 +34990,17 @@ async function sentBody(){
   document.querySelectorAll('[data-sentf]').forEach(b=>b.onclick=()=>{SENT_F=b.dataset.sentf; sentBody()});
   draw();
 }
+const EPIK=Object.freeze({
+  remDueBody:(...a)=>remDueBody(...a),       
+  remHeldBody:(...a)=>remHeldBody(...a),     
+  remSentBody:(...a)=>remSentBody(...a),     
+  remRulesBody:(...a)=>remRulesBody(...a),   
+  annEdBody:(...a)=>annEdBody(...a),         
+  pushAnnBody:(...a)=>pushAnnBody(...a),     
+  eyxBody:(...a)=>eyxBody(...a),             
+  sentBody:(...a)=>sentBody(...a),           
+  annSheet:(...a)=>annSheet(...a),           
+});
 
 const MOLA_MN=[9,10,11,12,1,2,3,4,5,6,7,8];
 const MOLA_MONTH=['ΣΕΠΤΕΜΒΡΙΟΣ','ΟΚΤΩΒΡΙΟΣ','ΝΟΕΜΒΡΙΟΣ','ΔΕΚΕΜΒΡΙΟΣ','ΙΑΝΟΥΑΡΙΟΣ','ΦΕΒΡΟΥΑΡΙΟΣ',
