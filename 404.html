@@ -1214,8 +1214,20 @@ tr.argrow td{background:var(--bg2)}
 @keyframes idlebar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.idlebar i{animation:none}}
 .dlgbox.idlew .dlgb .btn{min-height:44px}
-div[style*="position:fixed;inset:0"]>.card{max-height:calc(92vh / var(--zm,1))!important}
-@supports(height:100dvh){div[style*="position:fixed;inset:0"]>.card{max-height:calc(92dvh / var(--zm,1))!important}}
+.card[style*="max-height:92vh"]{max-height:calc(92vh / var(--zm,1))!important}
+@supports(height:100dvh){.card[style*="max-height:92vh"]{max-height:calc(92dvh / var(--zm,1))!important}}
+.card[style*="max-height:94vh"]{max-height:calc(94vh / var(--zm,1))!important}
+@supports(height:100dvh){.card[style*="max-height:94vh"]{max-height:calc(94dvh / var(--zm,1))!important}}
+.dlgbox,.dlgbox[style*="max-height:88vh"]{max-height:calc(88vh / var(--zm,1))!important}
+@supports(height:100dvh){.dlgbox,.dlgbox[style*="max-height:88vh"]{max-height:calc(88dvh / var(--zm,1))!important}}
+#mfaCode,#mfaVer{--c:2.5ch;box-sizing:border-box!important;width:calc(6 * var(--c))!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important;display:block;
+  padding:10px 0 10px calc((var(--c) - 1ch) / 2)!important;text-align:left!important;font:600 24px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;
+  letter-spacing:calc(var(--c) - 1ch)!important;border:0!important;border-radius:0!important;box-shadow:none!important;caret-color:var(--acc,currentColor);
+  background:repeating-linear-gradient(90deg,var(--bg2,#eef2f7) 0 calc(var(--c) - 6px),transparent calc(var(--c) - 6px) var(--c))!important;
+  font-variant-numeric:tabular-nums}
+#mfaCode::placeholder,#mfaVer::placeholder{color:var(--ink3,#9aa3af);opacity:.55}
+#mfaCode:focus-visible,#mfaVer:focus-visible{outline:2px solid var(--acc,#2563eb);outline-offset:3px}
+@media (max-width:360px){#mfaCode,#mfaVer{font-size:20px!important}}
 :root{--xa-out:cubic-bezier(.32,.72,0,1);--xa-fast:150ms;--xa-move:420ms}
 :root[data-kin="off"] .xa-rain{display:none}
 .xa-rain{position:fixed;inset:0;pointer-events:none;z-index:300;overflow:hidden}
@@ -1929,7 +1941,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-07 09:01'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-07 11:37'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -2336,7 +2348,7 @@ async function start(){
   if(_me0)$('whoami').innerHTML=`<b style="color:var(--sidein)">${esc(nm(_me0))}</b><div style="font-size:10.5px">${esc(ledLabel(_me0,true))}</div>`;
   $('mbtn').innerHTML=ic('menu'); $('palbtn').innerHTML=ic('srch',16);
   $('legbtn').innerHTML=ic('info',16);
-  if(await mustSetPassword()){ setPasswordScreen(); return; }
+  if(await DIOIK.mustSetPassword()){ DIOIK.setPasswordScreen(); return; }
   if(!(await mfaEnforce()))return;    
   const _cached=peekCache(); if(_cached)document.body.classList.add('stale');
   renderNav(); route(urlRoute()||hashRoute()||'dash'); banner();
@@ -2598,7 +2610,13 @@ function lazyFire(k){
   }, e=>{ LZON[k]=null; console.warn('e76 τεμπέλικο '+k+':',e) });
 }
 lazyArm();
-function qAdd(job){QUEUE.push(job);localStorage.setItem(QK,JSON.stringify(QUEUE));banner()}
+function qAdd(job){qId(job);QUEUE.push(job);localStorage.setItem(QK,JSON.stringify(QUEUE));banner()}
+let QSEQ=0;
+function qId(j){
+  if(j&&typeof j==='object'&&!j.q){ try{ Object.defineProperty(j,'q',{value:Date.now().toString(36)+'.'+(++QSEQ),enumerable:false,configurable:true}); }catch(e){} }
+  return j&&j.q;
+}
+QUEUE.forEach(qId);
 function netErr(e){
   if(!e)return false; if(!navigator.onLine)return true;
   const m=String(e.message||e.details||e||'');
@@ -2617,9 +2635,12 @@ let QBUSY=false;
 async function qFlush(silent){
   if(QBUSY||!QUEUE.length||!navigator.onLine)return;
   QBUSY=true;
-  const left=[], refused=[];
+  const round=QUEUE.slice(), tried=new Set(), done=new Set(), left=[], refused=[];
+  const keep=j=>!done.has(qId(j));
   try{
-    for(const j of QUEUE){
+    for(const j of round){
+      tried.add(qId(j));
+      if(!QUEUE.includes(j))continue;    
       const h=QSEND[j.k];
       let r;
       try{
@@ -2628,16 +2649,20 @@ async function qFlush(silent){
       }catch(e){ left.push(j); continue; }
       const err=r&&r.error;
       if(h.onResult)h.onResult(j,err);
-      if(!err)continue;
-      if(netErr(err)){ left.push(j); continue; }
-      refused.push(typeof h.label==='function'?h.label(j):(h.label||j.tb||j.k));
+      if(err){
+        if(netErr(err)){ left.push(j); continue; }
+        refused.push(typeof h.label==='function'?h.label(j):(h.label||j.tb||j.k));
+      }
+      done.add(j.q); localStorage.setItem(QK,JSON.stringify(QUEUE.filter(keep)));    
     }
   } finally { QBUSY=false; }
-  QUEUE=left; localStorage.setItem(QK,JSON.stringify(QUEUE));
+  QUEUE=QUEUE.filter(keep); localStorage.setItem(QK,JSON.stringify(QUEUE));
+  const fresh=QUEUE.some(j=>!tried.has(qId(j)));    
   if(refused.length)toast('Δεν έγιναν δεκτές '+pln(refused.length,'αλλαγή','αλλαγές')+' ('+[...new Set(refused)].join(', ')+') — δες «Αποτυχίες & σφάλματα»');
   else if(qUnkN()&&!QUNK_TOLD){ QUNK_TOLD=true; toast(QUNK_MSG(qUnkN())); }    
-  else if(!left.length&&!silent)toast('Συγχρονίστηκε');
+  else if(!QUEUE.length&&!silent)toast('Συγχρονίστηκε');
   banner();
+  if(fresh&&navigator.onLine)return qFlush(silent||refused.length>0);
 }
 const QL_UPD={badgeholders:()=>t('στοιχεία καρτέλας'), synod_decision:()=>t('πρακτικά Συνόδου')};
 qReg('upd',{ send:j=>sb.from(j.tb).update(j.v).eq('id',j.id), label:j=>(QL_UPD[j.tb]||(()=>t('στοιχεία')))() });
@@ -3252,7 +3277,7 @@ function renderVaBand(){
     setViewAs('');
   };
   const rep=$('vaRep'); if(rep)rep.onclick=e=>{e.preventDefault();
-    const pid=VIEWAS&&VIEWAS.pid; setViewAs(''); if(pid){VASUB=pid; route('viewas')}};
+    const pid=VIEWAS&&VIEWAS.pid; setViewAs(''); if(pid)DIOIK.vaReopen(pid)};
 }
 function vaHidesPerson(p){
   if(!VIEWAS)return false;
@@ -3553,7 +3578,7 @@ function headLabel(id){
   return id==='access'?t('Δες ως'):id==='staff'?t('Επιτελείο τμήματος'):null;
 }
 function renderNav(){
-  const pend={ inbox: inboxCounts().all };
+  const pend={ inbox: DIOIK.inboxCounts().all };
   const K=lensRole();
   const MN=modeNav();
   const mySec=(ME&&ME.rec&&(secOf(ME.rec)||ME.rec.section))||null;
@@ -4770,7 +4795,7 @@ async function openProfile(id){
         const diplo = hats.length>codes.length;
         const tmp=hats.filter(h=>/^Προσωρινό —/.test(h.note||''));
         const tmpHTML = tmp.length&&ME.role==='admin' ? tmp.map(h=>{
-          const fam=HAT_FAM.find(f=>Object.values(f.map).includes(h.role_code));
+          const fam=DIOIK.HAT_FAM.find(f=>Object.values(f.map).includes(h.role_code));
           if(!fam)return '';
           return `<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap">
             <span class="pill" style="font-size:10.5px;background:var(--warnbg);color:var(--warn);border-color:transparent">προσωρινό</span>
@@ -4804,7 +4829,7 @@ async function openProfile(id){
     ${ SYM.paHistoryHTML(p.id)}
     ${(()=>{
       if(!(isLed(p)&&ME.role==='admin'))return '';
-      const b=schoolsBlock(p); if(!b)return '';
+      const b=DIOIK.schoolsBlock(p); if(!b)return '';
       const dec=(D.sapp||[]).filter(a=>a.person_id===p.id&&a.status!=='ακυρώθηκε').length;
       return `<div class="dsec"><details id="pfSchools"${PF_SCH?' open':''}>
         <summary style="cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center">
@@ -4850,7 +4875,7 @@ async function openProfile(id){
     hatRetarget(s.dataset.hatsec, s.value, ()=>openProfile(p.id)));
   const pfs=$('pfSchools'); if(pfs)pfs.ontoggle=()=>{PF_SCH=pfs.open};
   wireCerts(p,()=>openProfile(p.id));
-  wireSchools(()=>openProfile(p.id));
+  DIOIK.wireSchools(()=>openProfile(p.id));
   if(!isMem)wireVeh(p,()=>openProfile(p.id));
   if($('dEdit'))$('dEdit').onclick=()=>{const b=$('dEditBox');const on=b.style.display==='none';
     b.style.display=on?'block':'none'; if(on){b.scrollIntoView({block:'nearest'});const i=$('eP');if(i)i.focus()}};
@@ -4952,13 +4977,13 @@ function trainLevel(id, sec){
   if(coveredAbove((D.bh||[]).find(b=>b.id===id)))return 3;
   const t=(D.tr||[]).filter(x=>x.person_id===id);
   const code=SEC_CODE[sec]||null;
-  const basics=t.filter(x=>trLevel(x)===2);
+  const basics=t.filter(x=>DIOIK.trLevel(x)===2);
   if(basics.length){
     if(!code) return 2;                                    
     if(basics.some(x=>(x.section||'')===code)) return 2;    
     return 1;                                              
   }
-  if(t.some(x=>trLevel(x)===1))return 1;
+  if(t.some(x=>DIOIK.trLevel(x)===1))return 1;
   return 0;
 }
 function warrantOf(id, yr){
@@ -6148,7 +6173,7 @@ function chipsHTML(defs){
 function vqApply(){
   const i=$('vq'); const raw=i?i.value.trim():'';
   const q=nameKey(raw), L=latKey(raw), d=digits(raw);
-  adtSoon(raw);
+  DIOIK.adtSoon(raw);
   let n=0, total=0;
   document.querySelectorAll('#view tbody tr, #view .cgrid > .ccard').forEach(r=>{
     if(r.classList.contains('vqnone'))return;
@@ -7078,7 +7103,7 @@ function trWire(card,d){
   });
 }
 V.trends=()=>{
-  const own=(typeof expSecs==='function')?expSecs():null;
+  const own=DIOIK.expSecs();
   const secs=[dv('Αγέλη'),dv('Ομάδα'),dv('Κοινότητα')].filter(s=>!own||!own.length||own.includes(s));
   const html=secs.map(trBlock).join('');
   $('view').innerHTML=html||`<div class="uc"><h3>${t('Δεν υπάρχουν αρκετά δεδομένα')}</h3><p>${t('Χρειάζονται καταχωρημένες συγκεντρώσεις.')}</p></div>`;
@@ -7178,20 +7203,40 @@ function loadDraft(){
 function saveDraft(){localStorage.setItem(draftKey(),JSON.stringify(DRAFT))}
 const DIOIK=Object.freeze({
   myHats:(...a)=>myHats(...a),               
+  get HAT_FAM(){ return HAT_FAM },           
   cmName:(...a)=>cmName(...a),                   
   cmNow:(...a)=>cmNow(...a),                    
   diarthrosiRows:(...a)=>diarthrosiRows(...a),           
-  escForm:(...a)=>escForm(...a),                  
-  expSecs:(...a)=>expSecs(...a),                  
   hatOfYear:(...a)=>hatOfYear(...a),                
   staffRegistry:(...a)=>staffRegistry(...a),            
+  licYear:(...a)=>licYear(...a),             
+  licDef:(...a)=>licDef(...a),               
+  licPending:(...a)=>licPending(...a),       
+  licProgBook:(...a)=>licProgBook(...a),     
+  escForm:(...a)=>escForm(...a),                  
   warCounts:(...a)=>warCounts(...a),                
   warCurrent:(...a)=>warCurrent(...a),               
   warInYear:(...a)=>warInYear(...a),                
   warPick:(...a)=>warPick(...a),                  
-  licYear:(...a)=>licYear(...a),             
-  licDef:(...a)=>licDef(...a),               
-  licProgBook:(...a)=>licProgBook(...a),     
+  schoolsAhead:(...a)=>schoolsAhead(...a),    
+  saHas:(...a)=>saHas(...a),                  
+  myApp:(...a)=>myApp(...a),                  
+  schoolsBlock:(...a)=>schoolsBlock(...a),    
+  wireSchools:(...a)=>wireSchools(...a),      
+  emoToggle:(...a)=>emoToggle(...a),          
+  trLevel:(...a)=>trLevel(...a),              
+  get ACC_STEP(){ return ACC_STEP },         
+  accBucket:(...a)=>accBucket(...a),          
+  mustSetPassword:(...a)=>mustSetPassword(...a),      
+  setPasswordScreen:(...a)=>setPasswordScreen(...a),  
+  adtSoon:(...a)=>adtSoon(...a),              
+  vaReopen:(...a)=>vaReopen(...a),            
+  expSecs:(...a)=>expSecs(...a),                  
+  mePieces:(...a)=>mePieces(...a),            
+  meGone:(...a)=>meGone(...a),                
+  expiryItems:(...a)=>expiryItems(...a),      
+  inboxCounts:(...a)=>inboxCounts(...a),      
+  annSheet:(...a)=>annSheet(...a),            
   syReset:(...a)=>syReset(...a),             
 });
 let INSEC='Αγέλη';
@@ -7620,44 +7665,6 @@ function synAgendaImport(id, decs){
     drw.classList.remove('on'); toast(rows.length+' θέματα μπήκαν'); openSynod(id);
   };
 }
-function hkadePrint(people){
-  const w=window.open('','_blank'); if(!w)return toast('Ο φυλλομετρητής μπλόκαρε το παράθυρο');
-  const reqs=PRO.kaReqList();
-  const stages=[...new Map(reqs.map(r=>[r.stage_label,r.stage_label])).keys()];
-  const today=fdate(todayISO());
-  const sheet=p=>{
-    const entry=(D.my||[]).find(y=>y.person_id===p.id&&y.section==='Κοινότητα');
-    const done=reqs.filter(r=>!r.parent_id&&PRO.reqDone(p.id,r.id)).length, tot=reqs.filter(r=>!r.parent_id).length;
-    const acts=(D.pa||[]).filter(x=>x.person_id===p.id&&SYM.paWent(x)).map(x=>(D.ev||[]).find(v=>v.id===x.event_id)).filter(Boolean)
-      .sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date)));
-    return `<section class="sheet">
-      <header><div><h1>Η.Κ.Α.Δ.Ε.</h1><div class="sub">Ημερολόγιο Κοινότητας Ανιχνευτών · 76ο Σύστημα Προσκόπων Στροβόλου</div></div>
-        <div class="who"><b>${esc(nm(p))}</b>${p.scout_name?` <i>${esc(p.scout_name)}</i>`:''}
-          <div class="sub">${entry&&entry.start_date?'Εισδοχή '+fdate(entry.start_date)+' · ':''}${done} από ${pln(tot,'απαίτηση','απαιτήσεις')}</div></div></header>
-      ${stages.map(stl=>{ const rs=reqs.filter(r=>r.stage_label===stl);
-        return `<h2>${esc(stl||'')}</h2><table><thead><tr><th style="width:34px"></th><th>Απαίτηση</th>
-          <th style="width:130px">Πηγή</th><th style="width:110px">Πέρασε</th><th style="width:220px">Υπογραφές</th></tr></thead><tbody>
-          ${rs.map(r=>{ const m=PRO.reqDone(p.id,r.id);
-            const sig=m?PRO.KA_SIG_ROLES.map(role=>{const x=PRO.kaSigOf(m.id,role); return x?esc(role)+': '+(x.signed_on?esc(x.ypegrapse||'')+' · '+fdate(x.signed_on):'<i>εκκρεμεί</i>'):''}).filter(Boolean).join('<br>'):'';
-            return `<tr><td class="c">${esc(r.code||'')}</td><td>${r.parent_id?'&emsp;':''}${esc(r.label||'')}</td>
-              <td>${m?esc(PRO.kaSource(m)):'—'}</td><td>${m&&m.date?fdate(m.date):''}</td><td class="s">${sig}</td></tr>`}).join('')}
-          </tbody></table>`}).join('')}
-      <h2>Δράσεις</h2>${acts.length?`<table><tbody>${acts.map(e=>`<tr><td>${esc(e.title||'')}</td><td style="width:140px">${fdate(e.event_date)}${e.nights?' · '+e.nights+' διαν.':''}</td></tr>`).join('')}</tbody></table>`:'<p class="sub">Καμία καταχωρημένη.</p>'}
-      <footer>Εκτυπώθηκε ${today} από το e76 · Υπογραφή Α.Κ.Α. ____________________</footer>
-    </section>`};
-  w.document.write(`<!doctype html><html lang="el"><head><meta charset="utf-8"><title>Η.Κ.Α.Δ.Ε. ${people.length===1?esc(nm(people[0])):'— '+pln(people.length,'Ανιχνευτής','Ανιχνευτές')+''}</title>
-    <style>body{font:12.5px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:#111;margin:0}
-    .sheet{padding:18mm 16mm;page-break-after:always}.sheet:last-child{page-break-after:auto}
-    header{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #1d4ed8;padding-bottom:8px;margin-bottom:6px}
-    h1{margin:0;font-size:22px;letter-spacing:.04em;color:#1d4ed8}h2{font-size:13px;margin:16px 0 5px;text-transform:uppercase;letter-spacing:.05em}
-    .sub{color:#555;font-size:11.5px}.who{text-align:right;font-size:14px}
-    table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}
-    th{background:#f2f4f8;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}td.c{font-weight:700;text-align:center}td.s{font-size:11px}
-    footer{margin-top:18px;font-size:11px;color:#555;display:flex;justify-content:space-between}
-    @media print{.sheet{padding:10mm 8mm}}</style></head><body>${people.map(sheet).join('')}
-    <script>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
-}
 
 
 
@@ -7711,6 +7718,19 @@ function synodMinutes(id){
   if($('synBack2'))$('synBack2').onclick=()=>{SYN_PRINT=false; V.synod()};
 }
 
+const SYN_CONVENE=['AS','YAS','AKA','YKA'];
+const canConveneSynod=()=>isAdminUI()
+  ||DIOIK.myHats().some(h=>SYN_CONVENE.includes(h.role_code));
+const canWriteSynod=s=>canConveneSynod()
+  ||!!(s&&ME.person_id&&(s.chair_id===ME.person_id
+        ||s.secretary_id===ME.person_id||s.created_by===ME.person_id));
+const synFuture=s=>!!(s&&s.held_on)&&s.held_on>todayISO();
+const synPast=s=>!!(s&&s.held_on)&&s.held_on<todayISO();
+const canArchiveSynod=s=>isAdminUI()
+  ||DIOIK.myHats().some(h=>['AS','AKA'].includes(h.role_code))
+  ||(synFuture(s)&&DIOIK.myHats().some(h=>['YAS','YKA'].includes(h.role_code)));
+const canMarkPresent=s=>canWriteSynod(s)
+  ||!!(s&&ME.person_id&&secOf((D.bh||[]).find(p=>p.id===ME.person_id)||{})===s.section);
 let SYNOM=null;    
 
 const SYN_OWN=['απαίτηση','απονομή'];
@@ -8568,7 +8588,7 @@ async function somRatify(sid, s){
 }
 
 const SYNP_KIND='πρόταση προγράμματος';
-const synProgCanApprove=()=>isAdminUI()||myHats().some(h=>['AS','AKA'].includes(h.role_code));
+const synProgCanApprove=()=>isAdminUI()||DIOIK.myHats().some(h=>['AS','AKA'].includes(h.role_code));
 function synProgHTML(s,id){
   if(!s||s.section!=='Κοινότητα')return '';
   const P=(D.synd||[]).filter(x=>x.synod_id===id&&x.kind===SYNP_KIND).sort((a,b)=>(a.seq||0)-(b.seq||0));
@@ -8767,6 +8787,45 @@ function hkadeBody(){
   kaWireHk(who);
 };
 
+function hkadePrint(people){
+  const w=window.open('','_blank'); if(!w)return toast('Ο φυλλομετρητής μπλόκαρε το παράθυρο');
+  const reqs=kaReqList();
+  const stages=[...new Map(reqs.map(r=>[r.stage_label,r.stage_label])).keys()];
+  const today=fdate(todayISO());
+  const sheet=p=>{
+    const entry=(D.my||[]).find(y=>y.person_id===p.id&&y.section==='Κοινότητα');
+    const done=reqs.filter(r=>!r.parent_id&&reqDone(p.id,r.id)).length, tot=reqs.filter(r=>!r.parent_id).length;
+    const acts=(D.pa||[]).filter(x=>x.person_id===p.id&&SYM.paWent(x)).map(x=>(D.ev||[]).find(v=>v.id===x.event_id)).filter(Boolean)
+      .sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date)));
+    return `<section class="sheet">
+      <header><div><h1>Η.Κ.Α.Δ.Ε.</h1><div class="sub">Ημερολόγιο Κοινότητας Ανιχνευτών · 76ο Σύστημα Προσκόπων Στροβόλου</div></div>
+        <div class="who"><b>${esc(nm(p))}</b>${p.scout_name?` <i>${esc(p.scout_name)}</i>`:''}
+          <div class="sub">${entry&&entry.start_date?'Εισδοχή '+fdate(entry.start_date)+' · ':''}${done} από ${pln(tot,'απαίτηση','απαιτήσεις')}</div></div></header>
+      ${stages.map(stl=>{ const rs=reqs.filter(r=>r.stage_label===stl);
+        return `<h2>${esc(stl||'')}</h2><table><thead><tr><th style="width:34px"></th><th>Απαίτηση</th>
+          <th style="width:130px">Πηγή</th><th style="width:110px">Πέρασε</th><th style="width:220px">Υπογραφές</th></tr></thead><tbody>
+          ${rs.map(r=>{ const m=reqDone(p.id,r.id);
+            const sig=m?KA_SIG_ROLES.map(role=>{const x=kaSigOf(m.id,role); return x?esc(role)+': '+(x.signed_on?esc(x.ypegrapse||'')+' · '+fdate(x.signed_on):'<i>εκκρεμεί</i>'):''}).filter(Boolean).join('<br>'):'';
+            return `<tr><td class="c">${esc(r.code||'')}</td><td>${r.parent_id?'&emsp;':''}${esc(r.label||'')}</td>
+              <td>${m?esc(kaSource(m)):'—'}</td><td>${m&&m.date?fdate(m.date):''}</td><td class="s">${sig}</td></tr>`}).join('')}
+          </tbody></table>`}).join('')}
+      <h2>Δράσεις</h2>${acts.length?`<table><tbody>${acts.map(e=>`<tr><td>${esc(e.title||'')}</td><td style="width:140px">${fdate(e.event_date)}${e.nights?' · '+e.nights+' διαν.':''}</td></tr>`).join('')}</tbody></table>`:'<p class="sub">Καμία καταχωρημένη.</p>'}
+      <footer>Εκτυπώθηκε ${today} από το e76 · Υπογραφή Α.Κ.Α. ____________________</footer>
+    </section>`};
+  w.document.write(`<!doctype html><html lang="el"><head><meta charset="utf-8"><title>Η.Κ.Α.Δ.Ε. ${people.length===1?esc(nm(people[0])):'— '+pln(people.length,'Ανιχνευτής','Ανιχνευτές')+''}</title>
+    <style>body{font:12.5px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:#111;margin:0}
+    .sheet{padding:18mm 16mm;page-break-after:always}.sheet:last-child{page-break-after:auto}
+    header{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #1d4ed8;padding-bottom:8px;margin-bottom:6px}
+    h1{margin:0;font-size:22px;letter-spacing:.04em;color:#1d4ed8}h2{font-size:13px;margin:16px 0 5px;text-transform:uppercase;letter-spacing:.05em}
+    .sub{color:#555;font-size:11.5px}.who{text-align:right;font-size:14px}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}
+    th{background:#f2f4f8;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}td.c{font-weight:700;text-align:center}td.s{font-size:11px}
+    footer{margin-top:18px;font-size:11px;color:#555;display:flex;justify-content:space-between}
+    @media print{.sheet{padding:10mm 8mm}}</style></head><body>${people.map(sheet).join('')}
+    <script>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+
 const KA_SIG_ROLES=['Πρόεδρος Συνόδου','Α.Κ.Α.'];
 const sigRoleLbl=r=>r==='Πρόεδρος Συνόδου'?'Προεδρεύων Συνόδου':r;
 const kaLeadUI=()=>DIOIK.myHats().some(h=>['AKA','YKA'].includes(h.role_code));
@@ -8874,16 +8933,16 @@ function kaDecRow(d,s){
     <span style="display:flex;gap:5px;flex-wrap:wrap">
       ${!chairOk&&me&&me===s.chair_id?`<button class="btn sm p" data-kasign="${d.id}" data-role="Πρόεδρος Συνόδου">Υπογράφω ως Προεδρεύων</button>`:''}
       ${!akaOk&&kaLeadUI()?`<button class="btn sm p" data-kasign="${d.id}" data-role="Α.Κ.Α.">Υπογράφω ως ${DIOIK.myHats().some(h=>h.role_code==='AKA')?'Α.Κ.Α.':'Υ.Κ.Α.'}</button>`:''}
-      ${!passed&&canWriteSynod(s)?`<button class="btn sm gh" data-kadel="${d.id}" title="Αφαίρεση — δεν έχει περάσει ακόμη">✕</button>`:''}
+      ${!passed&&SAB.canWriteSynod(s)?`<button class="btn sm gh" data-kadel="${d.id}" title="Αφαίρεση — δεν έχει περάσει ακόμη">✕</button>`:''}
     </span></div>`;
 }
 
 function kaSynodHTML(s,id,live){
   const decs=(D.synd||[]).filter(x=>x.synod_id===id&&x.kind==='απαίτηση').sort((a,b)=>(a.seq||0)-(b.seq||0));
-  const can=canWriteSynod(s)&&live&&!s.archived_at;
+  const can=SAB.canWriteSynod(s)&&live&&!s.archived_at;
   const sugg=can?kaSuggest(s,id):[];
   const present=new Set((D.synp||[]).filter(x=>x.synod_id===id&&x.person_id).map(x=>x.person_id));
-  const mem=KOIN_MEM().sort((a,b)=>(present.has(a.id)?0:1)-(present.has(b.id)?0:1)||nm(a).localeCompare(nm(b),'el'));
+  const mem=SAB.KOIN_MEM().sort((a,b)=>(present.has(a.id)?0:1)-(present.has(b.id)?0:1)||nm(a).localeCompare(nm(b),'el'));
   const reqs=kaReqList();
   return `<div class="sec"><h3>Απαιτήσεις Η.Κ.Α.Δ.Ε.</h3><span class="n">${decs.length}</span></div>
     <div class="card pad" id="kaSyn">
@@ -8998,14 +9057,14 @@ function kaAwDecRow(d,s){
     <span style="display:flex;gap:5px;flex-wrap:wrap">
       ${!chairOk&&me&&me===s.chair_id?`<button class="btn sm p" data-kasign="${d.id}" data-role="Πρόεδρος Συνόδου">Υπογράφω ως Προεδρεύων</button>`:''}
       ${!akaOk&&kaLeadUI()?`<button class="btn sm p" data-kasign="${d.id}" data-role="Α.Κ.Α.">Υπογράφω ως ${DIOIK.myHats().some(h=>h.role_code==='AKA')?'Α.Κ.Α.':'Υ.Κ.Α.'}</button>`:''}
-      ${!passed&&canWriteSynod(s)?`<button class="btn sm gh" data-kadel="${d.id}" title="Αφαίρεση — δεν έχει περάσει ακόμη">✕</button>`:''}
+      ${!passed&&SAB.canWriteSynod(s)?`<button class="btn sm gh" data-kadel="${d.id}" title="Αφαίρεση — δεν έχει περάσει ακόμη">✕</button>`:''}
     </span></div>`;
 }
 function kaAwSynHTML(s,id,live){
   const decs=(D.synd||[]).filter(x=>x.synod_id===id&&x.kind==='απονομή').sort((a,b)=>(a.seq||0)-(b.seq||0));
-  const can=canWriteSynod(s)&&live&&!s.archived_at, st=kaAwStages();
+  const can=SAB.canWriteSynod(s)&&live&&!s.archived_at, st=kaAwStages();
   const rdy=p=>{const nx=nextStep(p.id,'Κοινότητα'); return nx&&nx.tot>0&&nx.n===nx.tot?0:1};
-  const mem=KOIN_MEM().sort((a,b)=>rdy(a)-rdy(b)||nm(a).localeCompare(nm(b),'el'));
+  const mem=SAB.KOIN_MEM().sort((a,b)=>rdy(a)-rdy(b)||nm(a).localeCompare(nm(b),'el'));
   return `<div class="sec"><h3>Απονομές</h3><span class="n">${decs.length}</span></div>
     <div class="card pad" id="kaAwSyn">
       <div class="muted" style="font-size:12.5px;line-height:1.6;margin-bottom:6px">
@@ -9054,7 +9113,7 @@ function kaAwSynWire(s,id){
 }
 
 function kaBackdoor(who){
-  const reqs=kaReqList(), mem=KOIN_MEM().sort(sortByName);
+  const reqs=kaReqList(), mem=SAB.KOIN_MEM().sort(sortByName);
   drawer('Πέρασμα εκτός e76 — απαίτηση ή απονομή', `
     <div class="card pad" style="margin-bottom:10px;font-size:12.5px;line-height:1.6">
       Για Σύνοδο που <b>δεν είναι καταχωρημένη στο e76</b> (π.χ. κοινή δράση με άλλη Κοινότητα).
@@ -12718,7 +12777,7 @@ const badgesOf=pid=>PCAT().filter(c=>c.item_kind==='ειδικότητα'&&heldI
   .map(c=>({label:c.label,cat:c.category})).filter(x=>x.cat);
 
 const PINNED=['Κατασκηνωτή','Εξερευνητή','Σκαπανικής','Πρώτου Βοηθού','Κατασκηνωτικής Τεχνικής'];
-function diakriseis(pid){
+function omadaDiakriseis(pid){
   const held=badgesOf(pid).map(b=>({...b,used:null})), out={};
   ['Αργυρή Δάφνη','Χρυσή Δάφνη','Πτυχίο Εξειδίκευσης'].forEach(aw=>{
     const st=PCAT().find(x=>x.item_kind==='στάδιο'&&x.label===aw); if(!st)return;
@@ -12772,7 +12831,7 @@ function progressBody(){
 
   if(PGTAB==='dafnes'){
     $('view').innerHTML=head+kids.map(k=>{
-      const d=diakriseis(k.id), n=d.held.length;
+      const d=omadaDiakriseis(k.id), n=d.held.length;
       if(!n)return '';
       const box=aw=>`<div style="flex:1;min-width:230px">
         <div style="font-weight:600;font-size:12.5px;margin-bottom:5px">${esc(aw)}
@@ -17481,7 +17540,7 @@ function kidProgCard(kid){
       <div style="margin-top:10px">${myProgBody(kid,s,{parent:true})}</div></details>`).join('')}`;
 }
 V.myhome=()=>{
-  const M=mePieces(); if(!M)return meGone();
+  const M=DIOIK.mePieces(); if(!M)return DIOIK.meGone();
   const p=M.p, sec=secOf(p), y=myOf(p)||{};
   const today=typeof todayCY==='function'?todayCY():todayISO();
   const row=(icn,cls,h,sub,btn)=>`<div class="ptd${cls?' '+cls:''}"><span class="ptdi">${ic(icn,16)}</span>
@@ -17564,12 +17623,12 @@ function myhomeLed(M,today,row,go){
     if(ins&&ins.expires_on&&dd(ins.expires_on)<=wd)vl.push({h:t('Ασφάλεια')+' '+esc(v.plate||''),e:ins.expires_on}) });
   if(vl.length)todo.push(row('car',hot(vl.map(x=>x.e)),t('Χαρτιά οχήματος'),
     vl.map(x=>x.h+' · '+when(x.e)).join('<br>'),go('myveh',t('Τα οχήματά μου'))));
-  const sa=schoolsAhead().filter(e=>!saHas(p.id,e)&&!myApp(e.id,p.id)&&(!e.event_date||e.event_date>=today));
+  const sa=DIOIK.schoolsAhead().filter(e=>!DIOIK.saHas(p.id,e)&&!DIOIK.myApp(e.id,p.id)&&(!e.event_date||e.event_date>=today));
   if(sa.length)todo.push(row('award','',pln(sa.length,t('σχολή της χρονιάς που δεν έχεις'),t('σχολές της χρονιάς που δεν έχεις')),
     sa.slice(0,3).map(e=>esc(e.title||'')+(e.event_date?' · '+fdate(e.event_date):'')).join('<br>')
       +'<br><span class="dim">'+t('Δήλωσε ενδιαφέρον αν θέλεις να πας.')+'</span>',go('myschools',t('Αιτήσεις σχολών'))));
-  const ws=(D.sh||[]).filter(s=>s.person_id===p.id&&/Εντολ|Ανάθ/.test(s.warrant_type||'')&&warInYear(s));
-  const cw=warPick(ws,today), live=cw?(cw.pending?null:cw.h):ws.find(s=>s.start_date), pend=cw&&cw.pending?cw.h:null;
+  const ws=(D.sh||[]).filter(s=>s.person_id===p.id&&/Εντολ|Ανάθ/.test(s.warrant_type||'')&&DIOIK.warInYear(s));
+  const cw=DIOIK.warPick(ws,today), live=cw?(cw.pending?null:cw.h):ws.find(s=>s.start_date), pend=cw&&cw.pending?cw.h:null;
   const dash='<span style="font-size:15px;font-weight:500;color:var(--ink3)">—</span>';
   const wv=live?esc(live.warrant_type):pend?t('σε εξέταση'):dash;
   const wsub=live?(live.end_date?t('ως')+' '+fdate(live.end_date):t('χωρίς ημερομηνία λήξης'))
@@ -22757,7 +22816,7 @@ V.events=()=>{
     if(aid)await dlEnsureStaff(data,aid,ty==='Κατασκήνωση'?'Αρχηγός Κατασκήνωσης':'Αρχηγός Δράσης');
     toast('Δημιουργήθηκε'); efSet(data.id); SUBTAB.efolder='venue'; route('efolder');
   };
-  document.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>emoToggle(b));
+  document.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>DIOIK.emoToggle(b));
   const pkWire=b=>b.onclick=()=>evSetKind(b.dataset.pk,b.dataset.v,null,e=>{
     const l=document.querySelector(`[data-pkl="${e.id}"]`); if(l){l.textContent=EVCAT[evCat(e)].t; l.style.color=EVCAT[evCat(e)].c}
     const t=document.createElement('span'); t.innerHTML=evPkBtn(e); const nb=t.querySelector('[data-pk]');
@@ -30301,7 +30360,7 @@ function markBody(){
     $('mCnt').textContent=mCntText(p,a,e,n,g);};
   const pending=()=>QUEUE.filter(j=>(j.k==='att'||j.k==='attdel')&&SES&&j.s===SES.id).reduce((n,j)=>n+j.p.length,0);
   const badIds=()=>{const b=SES&&ATT_BAD[SES.id]; return b?[...b.ids]:[]};
-  const status=(sending,ok)=>{const e=$('mSt'), bar=$('mBar'); if(!e)return; const n=pending(), bad=badIds();
+  const status=(sending,ok)=>{const e=$('mSt'), bar=$('mBar'); if(!e)return; const bad=badIds(), n=pending()||QUEUE.length;
     document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('mkerr',bad.includes(b.dataset.m)));
     if(bar)bar.className='mbar noprint'+(bad.length?' bad':ok?' ok':'');
     e.textContent=bad.length?t('⚠ {n} δεν αποθηκεύτηκαν ({why}) — πάτα «Έλεγχος αποθήκευσης» για νέα δοκιμή',{n:bad.length,why:ATT_BAD[SES.id].why})
@@ -30399,7 +30458,7 @@ function mThRow(th){
     <span class="dim mtN" style="font-size:12px;flex-basis:100%">${th?pln(mThCount(th),t('συγκέντρωση'),t('συγκεντρώσεις')):t('νέο θέμα')}</span></div>`;
 }
 function mThEditor(sec,onClose){
-  const S=annSheet(`<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${t('Μηνιαία θέματα')} · ${esc(sec)} · ${esc(YEAR)}</h3>
+  const S=DIOIK.annSheet(`<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${t('Μηνιαία θέματα')} · ${esc(sec)} · ${esc(YEAR)}</h3>
       <button class="btn sm" data-close>${t('Κλείσιμο')}</button></div>
     <div class="dim" style="font-size:12.5px;margin:6px 0 4px">${t('Κάθε θέμα γράφεται μία φορά, με διάρκεια. Οι συγκεντρώσεις του διαστήματος το παίρνουν μόνες τους — εκτός από όσες σημειώσεις «χωρίς θέμα».')}</div>
     <div id="mThRows">${mThList(sec).map(mThRow).join('')}</div>
@@ -30486,8 +30545,8 @@ V.dash=()=>{
   ${calm?`<div class="card pad dim" style="font-size:13.5px">${t('Τίποτα δεν περιμένει εσένα σήμερα — όλα καλά.')}</div>`:''}
   <div class="tiles">
     ${(()=>{  
-      if(!isAdminUI())return ''; const pd=licPending(); if(!pd||!pd.length)return '';
-      const d=licDef(), today=isoLocal(new Date()), nx=d.deadlines.find(([x])=>x>=today);
+      if(!isAdminUI())return ''; const pd=DIOIK.licPending(); if(!pd||!pd.length)return '';
+      const d=DIOIK.licDef(), today=isoLocal(new Date()), nx=d.deadlines.find(([x])=>x>=today);
       const n=nx?Math.round((new Date(nx[0])-new Date(today))/864e5):null;
       return `<button class="tile ${n!==null&&n<=7?'bad':'warn'}" data-go="staff" data-vtabgo="license"><div class="k">${ic('shield',14)}Άδεια λειτουργίας</div><div class="v">${pd.length}</div><div class="s">εκκρεμούν${nx?' · '+(n===0?'σήμερα':'σε '+n+' μέρ'+(n===1?'α':'ες'))+' — '+esc(nx[1].split(' — ')[0]):''}</div></button>`})()}
     ${(()=>{ 
@@ -31153,7 +31212,7 @@ function mineHTML(){
   const me=meRec(); if(!me)return '';
   const today=todayISO();
   const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return isoLocal(d)};
-  const all=expiryItems().filter(x=>x.who&&x.who.id===me.id);
+  const all=DIOIK.expiryItems().filter(x=>x.who&&x.who.id===me.id);
   const late=all.filter(x=>x.d!=='9999-12-31'&&x.d<today);
   const soon=all.filter(x=>x.d>=today&&x.d<=plus(60));
   const miss=all.filter(x=>x.d==='9999-12-31');
@@ -31214,7 +31273,7 @@ function todayItems(){
         d:t('χωρίς παρουσίες')+': '+L.slice(0,3).map(s=>fdate(s.session_date)).join(', ')+(L.length>3?' …':''),
         b:t('Καταχώρηση'), att:{sec, ses:L[0].id}}); });
   }
-  if(ME.role==='admin'){ const n=inboxCounts();
+  if(ME.role==='admin'){ const n=DIOIK.inboxCounts();
     if(n.all)items.push({k:'warn', t:n.all+' περιμένουν τον έλεγχό σου',
       d:[n.cert&&n.cert+' πιστοποιητικά', n.veh&&n.veh+' χαρτιά οχημάτων', n.sch&&n.sch+' δηλώσεις σχολών'].filter(Boolean).join(' · '),
       b:'Άνοιγμα', go:'inbox'}); }
@@ -31297,8 +31356,8 @@ function towerHTML(o){
   const add=(n,txt,sub,attrs,old,cls)=>{ if(n>0)W.push({n,txt,sub,attrs,old,cls}) };
   const pc=(D.pc||[]).filter(x=>!x.confirmed_on), vp=(D.vpi||[]).filter(x=>!x.resolved_at&&!x.declined_at),
         sa=(D.sapp||[]).filter(a=>a.status===dv('δηλώθηκε')), ir=(D.idrev||[]).filter(x=>!x.decision);
-  { const pd=typeof licPending==='function'?licPending():null;
-    if(pd&&pd.length){ const d=licDef(), nx=d&&d.deadlines.find(([x])=>x>=today);
+  { const pd=DIOIK.licPending();
+    if(pd&&pd.length){ const d=DIOIK.licDef(), nx=d&&d.deadlines.find(([x])=>x>=today);
       const n=nx?Math.round((new Date(nx[0])-new Date(today))/864e5):null;
       add(pd.length,t('Άδεια λειτουργίας — εκκρεμότητες'),nx?(n===0?t('προθεσμία σήμερα'):t('προθεσμία σε')+' '+pln(n,t('μέρα'),t('μέρες'))):'',
         'data-go="staff" data-vtabgo="license"',null,n!==null&&n<=7?'bad':'warn'); } }
@@ -31445,7 +31504,7 @@ function yoyFlow(y,sec){ const py=prevYear(y), now=yoyKids(y,sec), before=yoyKid
   const hasPrev=(D.my||[]).some(r=>r.scout_year===py&&!r.voided_at);
   return {neu:hasPrev?[...now].filter(id=>!older.has(id)).length:null, left:hasPrev?[...before].filter(id=>!anyNow.has(id)).length:null}; }
 function yoyWar(y){ const ids=new Set();
-  (D.sh||[]).forEach(h=>{ if(!warCounts(h))return; if(warInYear(h,y))ids.add(h.person_id); });
+  (D.sh||[]).forEach(h=>{ if(!DIOIK.warCounts(h))return; if(DIOIK.warInYear(h,y))ids.add(h.person_id); });
   return ids.size; }
 function yoySpark(v){ const pts=v.filter(x=>x!==null); if(pts.length<2)return '';
   const w=70,h=18, st=w/(v.length-1||1);
@@ -31472,6 +31531,8 @@ function yoyHTML(sec){
     ${sec?tile(ic('cal',14)+t('Συγκεντρώσεις ως σήμερα'),yoyHeld(y,sec).length,yoyDelta(yoyHeld(y,sec).length,yoySesWas(sec,py))):tile(ic('award',14)+t('Βαθμοφόροι με εντολή'),yoyWar(y),yoyDelta(yoyWar(y),yoyWar(py)))}
   </div>`; }
 const SAB=Object.freeze({
+  KOIN_MEM:(...a)=>KOIN_MEM(...a),           
+  canWriteSynod:(...a)=>canWriteSynod(...a), 
   ptsTabOn:(...a)=>ptsTabOn(...a),           
   ptsBody:(...a)=>ptsBody(...a),             
 });
@@ -31518,8 +31579,8 @@ V.members=()=>{
 
 const LACC={me:['ok',t('μπαίνει κανονικά')], sent:['warn',t('πήρε πρόσκληση, δεν μπήκε')], none:['bad',t('χωρίς πρόσκληση')]};
 function leadAccState(){
-  const m={}; (D.ac||[]).forEach(a=>{m[a.id]=ACC_STEP[a.katastasi]||0});
-  return p=>accBucket(m[p.id]||0);
+  const m={}; (D.ac||[]).forEach(a=>{m[a.id]=DIOIK.ACC_STEP[a.katastasi]||0});
+  return p=>DIOIK.accBucket(m[p.id]||0);
 }
 V.leaders=()=>{
   const list=D.bh.filter(p=>isLed(p)&&p.status==='Ενεργός'&&inScope(p)).sort(sortByName);
@@ -33162,32 +33223,15 @@ const PRO=Object.freeze({
   peerBoard:(...a)=>peerBoard(...a),         
   awSigs:(...a)=>awSigs(...a),               
   awCanSig:(...a)=>awCanSig(...a),           
-  progScreen:(...a)=>progScreen(...a),       
-  hkadeBody:(...a)=>hkadeBody(...a),         
-  get KA_SIG_ROLES(){ return KA_SIG_ROLES },  
-  kaReqList:(...a)=>kaReqList(...a),         
-  kaSigOf:(...a)=>kaSigOf(...a),             
-  kaSource:(...a)=>kaSource(...a),           
   kaSynodHTML:(...a)=>kaSynodHTML(...a),     
   kaSynodWire:(...a)=>kaSynodWire(...a),     
+  progScreen:(...a)=>progScreen(...a),       
+  hkadeBody:(...a)=>hkadeBody(...a),         
 });
-const SYN_CONVENE=['AS','YAS','AKA','YKA'];
 function myHats(){
   const fromD=(D.ph||[]).filter(h=>h.person_id===ME.person_id&&!h.valid_to);
   return fromD.length?fromD:((ME.hats||[]).filter(h=>!h.valid_to));
 }
-const canConveneSynod=()=>isAdminUI()
-  ||myHats().some(h=>SYN_CONVENE.includes(h.role_code));
-const canWriteSynod=s=>canConveneSynod()
-  ||!!(s&&ME.person_id&&(s.chair_id===ME.person_id
-        ||s.secretary_id===ME.person_id||s.created_by===ME.person_id));
-const synFuture=s=>!!(s&&s.held_on)&&s.held_on>todayISO();
-const synPast=s=>!!(s&&s.held_on)&&s.held_on<todayISO();
-const canArchiveSynod=s=>isAdminUI()
-  ||myHats().some(h=>['AS','AKA'].includes(h.role_code))
-  ||(synFuture(s)&&myHats().some(h=>['YAS','YKA'].includes(h.role_code)));
-const canMarkPresent=s=>canWriteSynod(s)
-  ||!!(s&&ME.person_id&&secOf((D.bh||[]).find(p=>p.id===ME.person_id)||{})===s.section);
 
 function adtSoon(raw){
   clearTimeout(ADTT);
@@ -33213,6 +33257,7 @@ function adtSoon(raw){
 }
 
 let VAQ='', VASUB=null, VAROLE=null;
+function vaReopen(pid){ VASUB=pid; route('viewas') }
 V.viewas=()=>{
   const canAll = isAdminUI();
   const mysec  = scopeSec();
