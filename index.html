@@ -1941,7 +1941,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-07 23:17'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-10 17:42'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -20746,10 +20746,11 @@ function fkRow(c,v){
 const FK_ORD={anoikti:0,proxeiri:1,kleisti:2,aposyrmeni:3};
 function fkSort(a,b){ return ((a.status in FK_ORD)?FK_ORD[a.status]:9)-((b.status in FK_ORD)?FK_ORD[b.status]:9)
   ||String(b.dimos||'').localeCompare(String(a.dimos||''))||String(a.title).localeCompare(String(b.title),'el'); }
+function fkV2Merge(map,rows){ (rows||[]).forEach(r=>{ if(r&&r.id!=null)map.set(r.id,Object.assign({},map.get(r.id)||{},r)); }); }
 async function fkListDb(){
   const {data,error}=await sb.rpc('form_v2_formes'); if(error)throw error;
   const v2=new Map((data||[]).map(r=>[r.id,r]));
-  if(typeof YV2!=='undefined')v2.forEach((r,id)=>YV2.formes.set(id,r));
+  if(typeof YV2!=='undefined')fkV2Merge(YV2.formes,[...v2.values()]);
   if(v2.size&&!FK_MINE){ FK_MINE=true; fkNavSync(); }
   const adm=fkAdmin(); if(!adm&&!v2.size)return [];
   let q=sb.from('form_catalog').select(FK_COLS).not('orismos','is',null);
@@ -22091,9 +22092,10 @@ async function annUrls(list){
     (data||[]).forEach(x=>{ if(x.signedUrl)ANN.urls[x.path]={u:x.signedUrl,at:now}; }); }catch(e){}
 }
 const annImg=a=>!a.cover_path?'':a.cover_path.startsWith('https://')?a.cover_path:((u=>u&&Date.now()-u.at<ANN_TTL?u.u:'')(ANN.urls[a.cover_path]));
-function annMeta(a){
+function annMeta(a,end){
   const lab=ANN_LABELS().filter(x=>(a.labels||[]).includes(x.k)).map(x=>x.t);
-  return [a.klimakio, (a.sections||[]).join(', '), fdate(a.at), ...lab].filter(Boolean).join(' · ');
+  const until=end&&a.expires_at?t('ως {d}',{d:fshort(a.expires_at)}):'';
+  return [a.klimakio, (a.sections||[]).join(', '), fdate(a.at), ...lab, until].filter(Boolean).join(' · ');
 }
 function annPriPill(a){
   if(a.priority==='urgent')return `<span class="pill" style="background:var(--badbg);color:var(--bad);border-color:transparent">${t('Επείγουσα')}</span>`;
@@ -22102,14 +22104,14 @@ function annPriPill(a){
 }
 const ANN_PH=`<span style="width:52px;height:52px;border-radius:10px;background:var(--bg2,#eef2f7);flex:none;display:grid;place-items:center;font-size:20px">📣</span>`;
 function annImgErr(el){ try{ el.outerHTML=ANN_PH; }catch(e){} }
-function annRow(a){
+function annRow(a,end){
   const img=annImg(a);
   return `<button type="button" data-ann="${a.id}" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;cursor:pointer;color:inherit;font:inherit">
     ${img?`<img src="${esc(img)}" alt="" loading="lazy" style="width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none" onerror="annImgErr(this)">`
          :ANN_PH}
     <span style="flex:1;min-width:0">
       <span style="display:block;font-weight:${a.is_read?500:700};font-size:14px;line-height:1.35">${a.is_read?'':'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc,#2563eb);margin-right:6px;vertical-align:middle"></span>'}${esc(a.title)}</span>
-      <span class="dim" style="display:block;font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(annMeta(a))}</span>
+      <span class="dim" style="display:block;font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(annMeta(a,end))}</span>
     </span>${annPriPill(a)}</button>`;
 }
 async function annFill(){
@@ -22124,14 +22126,14 @@ async function annFill(){
   const urg=list.filter(a=>a.priority==='urgent'), rest=list.filter(a=>a.priority!=='urgent');
   box2.innerHTML=`<div class="card pad" style="margin-bottom:14px">
     ${urg.map(a=>`<button type="button" data-ann="${a.id}" style="display:block;width:100%;text-align:left;border:0;cursor:pointer;font:inherit;background:var(--badbg);color:var(--bad);border-radius:12px;padding:10px 12px;margin-bottom:10px">
-       <b>⚠ ${esc(a.title)}</b><span style="display:block;font-size:12px;opacity:.85;margin-top:2px">${esc(annMeta(a))}</span></button>`).join('')}
+       <b>⚠ ${esc(a.title)}</b><span style="display:block;font-size:12px;opacity:.85;margin-top:2px">${esc(annMeta(a,true))}</span></button>`).join('')}
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <h3 style="margin:0;flex:1">${t('Ανακοινώσεις')}${unread?` <span class="pill" style="font-size:11.5px;vertical-align:middle">${unread} ${unread===1?t('νέα'):t('νέες')}</span>`:''}</h3>
       ${unread?`<button class="btn sm gh" id="annAllRead">${t('Όλα διαβάστηκαν')}</button>`:''}
       <button class="btn sm gh" id="annArch">${t('Όλες')}</button>
       ${w?`<button class="btn sm" id="annMineB">${t('Οι δικές μου')}</button><button class="btn sm p" id="annNew">+ ${t('Νέα')}</button>`:''}
     </div>
-    ${rest.slice(0,5).map(annRow).join('')||(urg.length?'':`<div class="dim" style="font-size:13px;margin-top:8px">${t('Καμία ενεργή ανακοίνωση.')}</div>`)}
+    ${rest.slice(0,5).map(a=>annRow(a,true)).join('')||(urg.length?'':`<div class="dim" style="font-size:13px;margin-top:8px">${t('Καμία ενεργή ανακοίνωση.')}</div>`)}
     ${rest.length>5?`<button class="btn sm gh" id="annMore" style="margin-top:6px">${t('Άλλες')} ${rest.length-5} →</button>`:''}
   </div>`;
   box2.querySelectorAll('[data-ann]').forEach(b=>b.onclick=()=>{ const a=list.find(x=>x.id===b.dataset.ann); if(a)annOpen(a); });
@@ -22384,9 +22386,10 @@ async function annMineInto(el){
       <div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1;font-size:14px">${esc(a.title)}</b><span class="pill">${esc(st)}</span></div>
       <div class="dim" style="font-size:12px;margin-top:2px">${esc([a.source==='feed'?'76.life':a.author, (a.sections||[t('Όλο το Σύστημα')]).join(', '), fdate(a.publish_at||a.created_at), a.expires_at?t('μέχρι')+' '+fdate(a.expires_at):''].filter(Boolean).join(' · '))}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-        <button class="btn sm" data-a="edit">${t('Άνοιγμα')}</button>
+        ${a.can_edit!==false?`<button class="btn sm" data-a="edit">${t('Άνοιγμα')}</button>`:''}
         ${a.can_publish&&['draft','pending'].includes(a.status)?`<button class="btn sm p" data-a="pub">${a.status==='pending'?t('Έγκριση & δημοσίευση'):t('Δημοσίευση')}</button>`:''}
         ${['draft','pending'].includes(a.status)&&a.source!=='feed'?`<button class="btn sm gh" data-a="del">${t('Διαγραφή')}</button>`:''}
+        ${a.status==='published'&&(a.source!=='feed'?a.can_edit!==false:a.can_lixi===true)?`<button class="btn sm gh" data-a="lixi">${t('Λήξη')}</button>`:''}
         ${a.status==='published'?`<button class="btn sm gh" data-a="stat">${t('Αναγνώσεις')}</button><span class="dim" data-st style="font-size:12px;align-self:center"></span>`:''}
       </div></div>`; }).join('');
   el.querySelectorAll('[data-row]').forEach(r=>{ const a=rows.find(x=>x.id===r.dataset.row);
@@ -22402,8 +22405,23 @@ async function annMineAct(a, act, r, el){
     const {error}=await sb.from('announcements').delete().eq('id',a.id); if(error){ toast(error.message); return; }
     if(paths.length){ try{ await sb.storage.from('e76').remove(paths); }catch(e){} }
     r.remove(); return; }
+  if(act==='lixi')return annLixi(a, el);
   if(act==='stat'){ const {data}=await sb.rpc('ann_stats',{p_id:a.id}); const s=r.querySelector('[data-st]');
     if(s&&data)s.textContent=t('Την άνοιξαν')+' '+data.read+' '+t('από')+' '+data.accounts+' '+t('λογαριασμούς'); }
+}
+
+function annLixi(a, el){
+  const today=annDay(new Date().toISOString());
+  const S=annSheet(`<h3 style="margin:0 0 6px">${t('Λήξη ανακοίνωσης')}</h3>
+    <div class="dim" style="font-size:13px;margin-bottom:10px">${esc(a.title)}</div>
+    <label style="max-width:none">${t('Φεύγει από την αρχική μετά την ημέρα')}<input type="date" id="alDay" min="${today}" value="${esc(annDay(a.expires_at))}"></label>
+    <div class="dlgb"><button class="btn gh" data-close>${t('Άκυρο')}</button><button class="btn p" id="alOk">${t('Αποθήκευση')}</button></div>`);
+  const ok=S.box.querySelector('#alOk');
+  ok.onclick=async()=>{ const v=S.box.querySelector('#alDay').value; if(!v)return toast(t('Διάλεξε ημέρα.'));
+    ok.disabled=true; const when=annDateEnd(v);
+    const r=a.source==='feed'?await sb.rpc('ann_orise_lixi',{p_id:a.id,p_expires_at:when}):await sb.from('announcements').update({expires_at:when}).eq('id',a.id);
+    if(r.error){ ok.disabled=false; return toast(t('Δεν αποθηκεύτηκε.')+' '+(r.error.message||'')); }
+    S.close(); toast(t('Αποθηκεύτηκε.')); ANN.list=null; try{ annFill() }catch(e){} annMineRefresh(); };
 }
 const LIB={list:null, at:0, cat:'', src:'', sec:'', q:''};
 const LIB_CATS=()=>[{k:'kanonismoi',t:t('Κανονισμοί')},{k:'egxeiridia',t:t('Εγχειρίδια & οδηγοί')},{k:'programma',t:t('Πρόγραμμα & ιδέες')},
