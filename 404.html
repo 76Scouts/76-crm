@@ -1273,6 +1273,8 @@ input.sw:focus-visible{outline:2px solid var(--acc,#2563eb);outline-offset:2px}
   input.sw,input.sw::after{transition:left 180ms var(--k-out,ease-out),background-color 180ms ease}
   input.sw:active::after{width:22px}input.sw:checked:active::after{left:16px}
 }
+.palr .palt{display:inline-block;margin-left:10px;font-size:12.5px;white-space:nowrap;text-decoration:underline;text-underline-offset:2px;padding:6px 2px}
+@media (max-width:560px){.palr{flex-wrap:wrap}.palr .palt{margin-left:0;margin-right:10px;padding:8px 2px}}
 :root{--xa-out:cubic-bezier(.32,.72,0,1);--xa-fast:150ms;--xa-move:420ms}
 :root[data-kin="off"] .xa-rain{display:none}
 .xa-rain{position:fixed;inset:0;pointer-events:none;z-index:300;overflow:hidden}
@@ -2017,7 +2019,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-13 15:28'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-13 17:18'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -4641,10 +4643,6 @@ const KOMM=(()=>{
 KOMM.reg({  
   id:'pyrinas-metavatiki', module:dv('ΠΥΡ'),
   karteles:()=>[
-    {k:'year', othoni:'cal', seira:20, titlos:'Ημερολόγιο',    eikonidio:'cal',   fn:calBody,        perigrafi:'όλα σε λίστα ημερομηνιών'},                          
-    {k:'put', othoni:'attend', seira:10, titlos:'Καταχώρηση',          eikonidio:'check', fn:markBody,   perigrafi:'σήμανση παρόντων'},           
-    {k:'pts', othoni:'attend', seira:30, titlos:()=>t('Βαθμολογία'),   eikonidio:'award', fn:SAB.ptsBody, perigrafi:()=>t('κατάταξη εξάδων — επιθεώρηση, παιχνίδια, bonus, πλην'),
-      fainetai:()=>SAB.ptsTabOn()},                                                                                                               
     {k:'labels', othoni:'access', seira:30, titlos:'Πρώτοι Βοηθοί', eikonidio:'shield', fn:labelsBody,      perigrafi:'ποιος βλέπει ιατρικά ως Πρώτος Βοηθός — και για ποιο τμήμα', nav:'progfix'},
     {k:'matrix', othoni:'access', seira:40, titlos:'Πίνακας',      eikonidio:'lock',   fn:()=>matrixBody(), perigrafi:'ποιος διαβάζει και ποιος γράφει τι — από τις πολιτικές της βάσης', nav:'matrix'},
     {k:'viewas', othoni:'access', seira:50, titlos:'Δες ως',       eikonidio:'users',  fn:()=>viewasBody(), perigrafi:'άνοιξε την εφαρμογή όπως τη βλέπει άλλος — από τη βάση', nav:'viewas'},
@@ -4826,10 +4824,19 @@ document.addEventListener('keydown',e=>{
   else if(!e.shiftKey&&(i===f.length-1||!drw.contains(a))){ e.preventDefault(); f[0].focus(); }
 });
 
+function gsTels(p){
+  let lc=null; try{ lc=MEL.lineContacts(p) }catch(e){ lc=null }
+  if(!lc)return undefined;
+  const o=[];
+  if(lc.own&&lc.own.number) o.push({n:lc.own.number, who:t('δικό του')});
+  if(lc.carer&&lc.carer.phone) o.push({n:lc.carer.phone, who:lc.carer.name||t('κηδεμόνας')});
+  if(lc.mail) o.push({mail:lc.mail, who:t('email')});
+  return o.length?o:undefined;
+}
 function gsHits(raw){
   const out=[];
   const hit=t=>searchMatch(t,raw);    
-  const push=(kind,icon,label,sub,act)=>out.length<40&&out.push({kind,icon,label,sub,act});
+  const push=(kind,icon,label,sub,act,tels)=>out.length<40&&out.push({kind,icon,label,sub,act,tels});
   navSearch(raw).slice(0,8).forEach(h=>push(h.lvl==='tab'?'Καρτέλα':'Οθόνη','grid',
     h.crumb.slice(1).join(' › '), h.crumb[0], h.go));
 
@@ -4837,7 +4844,7 @@ function gsHits(raw){
     if(hit(nm(p))||hit(p.registry_no)||hit(p.phone)||hit(p.email)||hit(p.scout_name)||hit(p.nickname))
       push('Πρόσωπο','users',nm(p),
         [p.kind,secOf(p),p.registry_no&&'Α.Μ. '+p.registry_no].filter(Boolean).join(' · '),
-        ()=>openProfile(p.id));
+        ()=>openProfile(p.id), gsTels(p));
   });
   (D.ev||[]).forEach(e=>{ if(hit(e.title)||hit(e.place))
     push(e.type==='Σχολή'?'Σχολή':'Δράση','flag',e.title,
@@ -30996,6 +31003,16 @@ qReg('att',{
 qReg('attdel',{    
   send:j=>sb.from('attendance').delete().eq('session_id',j.s).in('person_id',j.p), label:QSEND.att.label, count:j=>(j.p||[]).length,
   onResult:(j,err)=>{ if(!err||!netErr(err))attBadSet(j.s,j.p||[],err||null); }});
+
+KOMM.reg({
+  id:'savvata', module:dv('ΣΑΒ'),
+  karteles:()=>[
+    {k:'year', othoni:'cal', seira:20, titlos:'Ημερολόγιο',    eikonidio:'cal',   fn:calBody,        perigrafi:'όλα σε λίστα ημερομηνιών'},
+    {k:'put', othoni:'attend', seira:10, titlos:'Καταχώρηση',          eikonidio:'check', fn:markBody,   perigrafi:'σήμανση παρόντων'},
+    {k:'pts', othoni:'attend', seira:30, titlos:()=>t('Βαθμολογία'),   eikonidio:'award', fn:ptsBody, perigrafi:()=>t('κατάταξη εξάδων — επιθεώρηση, παιχνίδια, bonus, πλην'),
+      fainetai:()=>ptsTabOn()}
+  ]
+});
 D.cash=D.cash||[];
 const CASH_UNIT={'Αγέλη':'εξάδας','Ομάδα':'ενωμοτίας','Κοινότητα':'ομίλου'};
 const cashRows=sid=>(D.cash||[]).filter(c=>c.session_id===sid);
@@ -31932,8 +31949,6 @@ const SAB=Object.freeze({
   gstLoad:(...a)=>gstLoad(...a),             
   gstPresent:(...a)=>gstPresent(...a),       
   attRegisterHTML:(...a)=>attRegisterHTML(...a),  
-  ptsTabOn:(...a)=>ptsTabOn(...a),           
-  ptsBody:(...a)=>ptsBody(...a),             
 });
 V.members=()=>{
   const list=D.bh.filter(p=>(p.kind||'')==='Μέλος'&&p.status==='Ενεργός'&&inYear(p)&&inScope(p)).sort(sortByName);
@@ -31968,8 +31983,9 @@ V.members=()=>{
       const pn=pc?pc.name:'', ph=pc?pc.phone:'';
       const lc=lineContacts(p);    
       const own=lc.own?`<div><a href="tel:${esc(lc.own.number)}">${fphone(lc.own.number)}</a> <span class="dim" style="font-size:11px">${esc(t('δικό του'))}</span></div>`:'';
+      const ml=lc.mail?`<div style="font-size:12.5px;overflow-wrap:anywhere"><a href="mailto:${esc(lc.mail)}">${esc(lc.mail)}</a></div>`:'';
       return `<tr data-sec="${esc(secOf(p)||'')}" data-grp="${esc(y.group_name||'')}"><td>${statusBar(p)}</td><td>${pnm(p)}</td><td class="hide-s">${esc(y.group_name||'—')}</td><td class="hide-s dim">${esc(gradeOf(p)||'—')}</td>
-        <td>${own}${pn?esc(pn)+(ph?` <a href="tel:${esc(ph)}" class="dim">${fphone(ph)}</a>`:''):(own?'':'<span class="dim">—</span>')}</td></tr>`}).join('')||'<tr><td colspan="5" class="dim" style="padding:22px;text-align:center">Κανένα αποτέλεσμα — δοκίμασε λιγότερα γράμματα ή σβήσε το φίλτρο</td></tr>';
+        <td>${own}${ml}${pn?esc(pn)+(ph?` <a href="tel:${esc(ph)}" class="dim">${fphone(ph)}</a>`:''):(own||ml?'':'<span class="dim">—</span>')}</td></tr>`}).join('')||'<tr><td colspan="5" class="dim" style="padding:22px;text-align:center">Κανένα αποτέλεσμα — δοκίμασε λιγότερα γράμματα ή σβήσε το φίλτρο</td></tr>';
   };
   $('fsec').addEventListener('change',()=>{fill();draw()});
   ['fq','fgrp','fgr'].forEach(id=>{$(id).addEventListener('input',draw);$(id).addEventListener('change',draw)});
@@ -32394,11 +32410,14 @@ function ctPhonesLine(pid,compact){
     .slice(0,compact?2:99).join('');
 }
 function lineContacts(p){
-  if(!p||!p.id)return {own:null, carer:null};
+  if(!p||!p.id)return {own:null, carer:null, mail:null};
   const gt=ctGuardTels(p,todayISO());
   const o=phonesOf(p.id).find(x=>(x.kind||dv('κινητό'))===dv('κινητό')&&realPh(x.number)&&!gt.has(telIntl(x.number)));
   const pc=primaryCarer(p);
-  return {own:o?{number:o.number}:null, carer:pc?{name:pc.name, phone:pc.phone||''}:null};
+  const lo=e=>String(e||'').trim().toLowerCase();
+  const gm=new Set(carersOfPerson(p.id).flatMap(c=>[c.p.email].concat(emailsOf(c.p.id).map(e=>e.address))).map(lo).filter(Boolean));
+  const em=emailsOf(p.id).find(x=>/@/.test(x.address||'')&&!gm.has(lo(x.address)));
+  return {own:o?{number:o.number}:null, carer:pc?{name:pc.name, phone:pc.phone||''}:null, mail:em?em.address:null};
 }
 function ctMailsLine(pid){
   const es=emailsOf(pid); if(!es.length)return '';
@@ -33418,13 +33437,13 @@ document.addEventListener('keydown',e=>{
 $('palq').addEventListener('input',e=>palDraw(e.target.value));
 function palDraw(q){
   const res = q.trim().length>=2
-    ? gsHits(q).map(h=>({t:h.label, g:h.kind+(h.sub?' · '+h.sub:''), go:h.act}))
+    ? gsHits(q).map(h=>({t:h.label, g:h.kind+(h.sub?' · '+h.sub:''), go:h.act, tels:h.tels}))
     : [...recentItems().map(h=>({t:h.crumb.slice(1).join(' › '), g:'Πρόσφατο', go:h.go})),
        ...Object.values(MOD).filter(m=>!RECENT.some(k=>k.split('|')[0]===m.id))
          .map(m=>({t:m.t, g:m.s==='live'?'Ενότητα':'Σύντομα', go:()=>route(m.id)}))];
-  $('palres').innerHTML=res.slice(0,12).map((r,i)=>`<div class="palr${i===0?' on':''}" data-i="${i}">${esc(r.t)}<span class="g">${esc(r.g)}</span></div>`).join('')
+  $('palres').innerHTML=res.slice(0,12).map((r,i)=>`<div class="palr${i===0?' on':''}" data-i="${i}">${esc(r.t)}<span class="g">${esc(r.g)}</span>${(r.tels||[]).map(x=>x.mail?`<a class="palt" href="mailto:${esc(x.mail)}" title="${esc(x.who)}">${esc(x.mail)}</a>`:`<a class="palt" href="tel:${esc(x.n)}" title="${esc(x.who)}">${esc(x.who)} ${esc(fphone(x.n))}</a>`).join('')}</div>`).join('')
     ||'<div class="palr dim">Τίποτα. Δοκίμασε λιγότερα γράμματα — ψάχνει και λατινικά, Α.Μ., τηλέφωνο και πινακίδα.</div>';
-  $('palres').querySelectorAll('.palr').forEach(el=>el.onclick=()=>{const r=res[+el.dataset.i];if(r){closePal();r.go()}});
+  $('palres').querySelectorAll('.palr').forEach(el=>el.onclick=e=>{ if(e.target.closest&&e.target.closest('a[href^="tel:"],a[href^="mailto:"]'))return; const r=res[+el.dataset.i];if(r){closePal();r.go()}});
   $('palq').onkeydown=e=>{if(e.key==='Enter'&&res[0]){closePal();res[0].go()}};
 }
 
