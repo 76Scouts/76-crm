@@ -2019,7 +2019,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-13 17:18'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-14 13:20'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -2805,7 +2805,7 @@ async function loadAll(){
   const q=[
     pageAll('badgeholders','id,registry_no,first_name,last_name,sex,section,category,kind,phone,email,status,is_commissioner,commissioner_at,is_network,appointment,headrole,scout_dates,scout_name,nickname,latin_name,latin_src,same_as,home_phone,home_address,special,location,studying'),
     sb.from('member_year').select('person_id,scout_year,section,group_name,grade,registered,voided_at,triptycho_no,reg_no,role,source,fee_tier,fee_due,fee_paid,fee_note,pay_method,paid_on,grad_path,grad_country,grad_city,grad_place,grad_part_time').limit(3000),
-    sb.from('sessions').select('id,session_date,section,scout_year,status,title,session_type,event_id,no_theme,planned_reqs').order('session_date').limit(500),
+    sb.from('sessions').select('id,session_date,section,scout_year,status,title,session_type,event_id,no_theme,planned_reqs').order('session_date',{ascending:false}).limit(1000).then(x=>{ if(x&&Array.isArray(x.data))x.data.sort((a,b)=>String(a.session_date).localeCompare(String(b.session_date))); return x; }),    
     pageAll('attendance','session_id,person_id,status'),
     sb.from('certifications').select('person_id,sexoxarto_date,sexoxarto_expiry').limit(2000),
     sb.from('care_links').select('member_id').limit(0),
@@ -4380,55 +4380,6 @@ const sesDone=s=>!!s&&!!s.session_date&&String(s.session_date)<=todayISO();
 const attRoster=sec=>D.bh.filter(p=>(p.kind||'')==='Μέλος'&&p.status==='Ενεργός'&&inYear(p)&&secOf(p)===sec).length;
 const ATT_EV=dv('Σε δράση');
 const attPres=v=>v===dv('Παρών')||v===ATT_EV;
-const paLive=x=>!!x&&!/ακυρ/i.test(x.status||'')&&x.status!==dv('Δεν ήρθε');
-function paOnDay(pid,day){
-  if(!pid||!day)return null;
-  for(const x of (D.pa||[])){ if(x.person_id!==pid||!paLive(x))continue;
-    const e=(D.ev||[]).find(v=>v.id===x.event_id); if(!e||!e.event_date||e.hidden)continue;
-    if(String(e.event_date)<=day&&day<=String(e.end_date||e.event_date))return e; }
-  return null;
-}
-function paLastAct(pid){
-  const td=todayISO(); let best=null;
-  (D.pa||[]).forEach(x=>{ if(x.person_id!==pid||!paLive(x))return; const e=(D.ev||[]).find(v=>v.id===x.event_id);
-    const d=e&&String(e.end_date||e.event_date||''); if(d&&d<=td&&(!best||d>best))best=d; });
-  return best;
-}
-const attEff=(s,pid,stored)=>stored||(paOnDay(pid,s&&s.session_date)?ATT_EV:null);
-function sesCount(s){
-  const a=D.att.filter(x=>x.session_id===s.id), p=a.filter(x=>x.status==='Παρών').length, ab=a.filter(x=>x.status==='Απών').length;
-  const marked=new Set(a.map(x=>x.person_id));
-  const roster=D.bh.filter(k=>(k.kind||'')==='Μέλος'&&k.status==='Ενεργός'&&inYear(k)&&secOf(k)===s.section);
-  const ev=a.filter(x=>x.status===ATT_EV).length+roster.filter(k=>!marked.has(k.id)&&paOnDay(k.id,s.session_date)).length;
-  const n=roster.length;
-  return {p, ab, ev, n, un:Math.max(0,n-p-ab-ev), marked:a.length>0};
-}
-
-function riskList(){
-  const out=[];
-  ['Αγέλη','Ομάδα','Κοινότητα'].forEach(sec=>{
-    const ses=D.ss.filter(s=>s.section===sec&&s.scout_year===YEAR&&sesDone(s)).sort((a,b)=>a.session_date<b.session_date?-1:1);
-    if(ses.length<3)return;
-    const last=ses.slice(-6).map(s=>s.id), l3=ses.slice(-3).map(s=>s.id);
-    const mem=D.bh.filter(p=>(p.kind||'')==='Μέλος'&&secOf(p)===sec&&inYear(p)&&p.status==='Ενεργός');
-    mem.forEach(p=>{
-      const rec=D.att.filter(a=>a.person_id===p.id);
-      if(!rec.length)return;
-      const map={}; rec.forEach(a=>map[a.session_id]=a.status);
-      ses.forEach(x=>{ map[x.id]=attEff(x,p.id,map[x.id]); });    
-      const ok=v=>v==='Παρών'||v===ATT_EV;
-      const miss3=l3.filter(id=>map[id]==='Απών').length;
-      const l6=last.map(id=>map[id]).filter(Boolean);
-      const pct=l6.length?Math.round(100*l6.filter(ok).length/l6.length):null;
-      const seenS=ses.filter(s=>ok(map[s.id])).pop(), seen=seenS?seenS.session_date:null, act=paLastAct(p.id);
-      const l3from=(ses[ses.length-3]||{}).session_date;
-      if(act&&l3from&&act>=l3from)return;
-      if(miss3>=(TH.absencesInRow||3)||(pct!==null&&pct<=(TH.lowAttendancePct||34)))
-        out.push({p,sec,miss3,pct,last:[seen,act].filter(Boolean).sort().pop()||null,grp:(myOf(p)||{}).group_name});
-    });
-  });
-  return out.sort((a,b)=>b.miss3-a.miss3||(a.pct??0)-(b.pct??0));
-}
 
 function certList(){
   const today=new Date(); const out=[];
@@ -4647,7 +4598,6 @@ KOMM.reg({
     {k:'matrix', othoni:'access', seira:40, titlos:'Πίνακας',      eikonidio:'lock',   fn:()=>matrixBody(), perigrafi:'ποιος διαβάζει και ποιος γράφει τι — από τις πολιτικές της βάσης', nav:'matrix'},
     {k:'viewas', othoni:'access', seira:50, titlos:'Δες ως',       eikonidio:'users',  fn:()=>viewasBody(), perigrafi:'άνοιξε την εφαρμογή όπως τη βλέπει άλλος — από τη βάση', nav:'viewas'},
     {k:'deny', othoni:'access', seira:60, titlos:'Αρνήσεις', eikonidio:'lock', fn:()=>denialsBody(), perigrafi:'τι αρνήθηκε το e76 και σε ποιον', fainetai:()=>!!(PA&&PA.k==='dev')},
-    {k:'reg', othoni:'enroll', seira:10, titlos:'Βεβαιώσεις μελών',   eikonidio:'book',   fn:enrollBody, perigrafi:'προς εκτύπωση'},             
     {k:'hk', othoni:'progKA', seira:10, titlos:'Η.Κ.Α.Δ.Ε.', eikonidio:'book', fn:PRO.hkadeBody, perigrafi:'το ημερολόγιο του Ανιχνευτή'}       
   ],
   arxiki:[
@@ -5047,7 +4997,7 @@ async function openProfile(id){
   const sec=secOf(p), isMem=(p.kind||'')==='Μέλος';
   const ses=D.ss.filter(s=>s.section===sec&&s.scout_year===YEAR&&sesDone(s)).sort((a,b)=>a.session_date<b.session_date?-1:1);    
   const map={}; D.att.filter(a=>a.person_id===p.id).forEach(a=>map[a.session_id]=a.status);
-  if(isMem)ses.forEach(s=>{ map[s.id]=attEff(s,p.id,map[s.id]); });    
+  if(isMem)ses.forEach(s=>{ map[s.id]=SAB.attEff(s,p.id,map[s.id]); });    
   const marked=ses.filter(s=>map[s.id]); const pres=marked.filter(s=>map[s.id]==='Παρών'||map[s.id]===ATT_EV).length;
   const sd=p.scout_dates||{};
   const kv=(k,v)=>v?`<div class="kv"><b>${esc(k)}</b><span>${v}</span></div>`:'';
@@ -13536,6 +13486,7 @@ function pgPaint(pid,rid){
   const r=(D.rc2||[]).find(x=>x.id===rid)||{id:rid,label:''}, key=pid+'|'+rid;
   b.setAttribute('style',pgStyle(hasReq(pid,rid),PGSEL.has(key),!!PGERR[key],true,pgSignerOf((D.mreq||[]).find(x=>x.person_id===pid&&x.requirement_id===rid))));
   b.title=pgTip(pid,r,key);
+  b.setAttribute('aria-label',b.title);
 }
 function pgTot(pid){
   const c=document.querySelector(`[data-tot="${pid}"]`); if(!c)return;
@@ -21302,6 +21253,44 @@ function fkStisimoHTML(f){
   return '<div class="dim" style="font-size:12.5px">'+esc(t('Ο επεξεργαστής στησίματος έρχεται μετά την κρίση του Α.Σ. Εδώ φαίνονται τα πεδία του ορισμού όπως είναι (μόνο ανάγνωση).'))+'</div>'
     +(sx||'<div class="dim" style="margin-top:8px">'+esc(t('Ο ορισμός δεν έχει ακόμη πεδία.'))+'</div>');
 }
+function fkTimiApoForma(x){
+  const L=[], num=(v,ti,opt)=>{ const s=String(v==null?'':v).trim(); if(!s){ if(!opt)L.push(ti+': '+t('λείπει')); return null; }
+    const l=typeof timiLepta==='function'?timiLepta(s):null; if(l==null||Number.isNaN(l)||l<0){ L.push(ti+': '+t('λάθος ποσό')); return null; } return l/100; };
+  const timi={}; const v=num(x&&x.vasi,t('Τιμή ανά άτομο')); if(v!=null)timi.vasi=v;
+  const te=num(x&&x.teli,t('Τέλη επεξεργασίας'),true); if(te)timi.teli=te;
+  const DS=((x&&x.doseis)||[]).filter(d=>d&&(String(d.poso||'').trim()||String(d.prothesmia||'').trim()));
+  if(DS.length>1||(DS.length===1&&String(DS[0].prothesmia||'').trim()))timi.doseis=DS.map((d,i)=>({prothesmia:String(d.prothesmia||'').trim(),poso:num(d.poso,t('Δόση {n}',{n:i+1}))}));
+  const a=num(x&&x.adelfia,t('Επιχορήγηση αδελφών'),true); if(a)timi.adelfia={poso:a,apo:2,mexri:3};
+  if(L.length)return {ok:false,lathi:L};
+  const k=typeof timiApoOrismo==='function'?timiApoOrismo({timi}):null;
+  const E=k&&typeof timiElegxos==='function'?timiElegxos(k):[t('Τιμή ανά άτομο')+': '+t('πρέπει να είναι πάνω από 0')];
+  return E.length?{ok:false,lathi:E}:{ok:true,timi};
+}
+function fkTimiHTML(f){
+  const T=(f.orismos&&f.orismos.timi)||{}, DS=Array.isArray(T.doseis)?T.doseis:[], mpor=fkAdmin()&&f.status==='proxeiri';
+  const inp=(id,v,ph,type)=>'<input id="'+id+'" '+(type?'type="'+type+'" ':'')+'value="'+esc(v==null?'':String(v).replace('.',','))+'" placeholder="'+esc(ph||'')+'"'+(mpor?'':' disabled')+' style="max-width:150px">';
+  const grammes=[0,1,2,3].map(i=>'<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="min-width:44px">'+esc(t('Δ{n}',{n:i+1}))+'</span>'
+    +inp('fkTD'+i+'p',DS[i]&&DS[i].prothesmia,t('ΕΕΕΕ-ΜΜ-ΗΗ'),'date')+inp('fkTD'+i+'a',DS[i]&&DS[i].poso,'0,00')+'</div>').join('');
+  return '<div class="card pad" id="fkTimi" style="margin-top:12px"><b>'+esc(t('Τιμή & δόσεις'))+'</b>'
+    +'<div class="dim" style="font-size:12.5px;margin:4px 0 8px">'+esc(mpor?t('Τιμή ανά παιδί· έως 4 δόσεις (κενές = μία πληρωμή). Η επιχορήγηση αδελφών μπαίνει στην τελευταία δόση, για 2ο/3ο παιδί, και φαίνεται μόνο σε όποιον έχει ήδη εξοφλήσει άλλο παιδί.')
+      :t('Αλλάζει μόνο σε πρόχειρη φόρμα, από τον Α.Σ. ή τον Οικ. Διαχειριστή.'))+'</div>'
+    +'<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="min-width:160px">'+esc(t('Τιμή ανά άτομο (€)'))+'</span>'+inp('fkTVasi',T.vasi,'0,00')+'</div>'
+    +'<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="min-width:160px">'+esc(t('Τέλη επεξεργασίας ανά δόση (€)'))+'</span>'+inp('fkTTeli',T.teli,'0,00')+'</div>'
+    +'<div style="margin:6px 0 2px">'+esc(t('Δόσεις: προθεσμία και ποσό ανά άτομο'))+'</div>'+grammes
+    +'<div style="display:flex;gap:6px;align-items:center;margin:6px 0 3px"><span style="min-width:160px">'+esc(t('Επιχορήγηση αδελφών (€)'))+'</span>'+inp('fkTAdelf',T.adelfia&&T.adelfia.poso,'0,00')+'</div>'
+    +(mpor?'<div id="fkTLathi" role="alert" style="color:var(--bad);font-size:12.5px;margin:6px 0"></div><button class="btn sm" type="button" id="fkTSave">'+esc(t('Αποθήκευση τιμής'))+'</button>':'')
+    +'</div>';
+}
+function fkTimiBind(f){
+  const b=document.getElementById('fkTSave'); if(!b)return;
+  const g=id=>{ const e=document.getElementById(id); return e?e.value:''; };
+  b.onclick=()=>{ const r=fkTimiApoForma({vasi:g('fkTVasi'),teli:g('fkTTeli'),adelfia:g('fkTAdelf'),
+      doseis:[0,1,2,3].map(i=>({prothesmia:g('fkTD'+i+'p'),poso:g('fkTD'+i+'a')}))});
+    const L=document.getElementById('fkTLathi'); if(L)L.textContent=r.ok?'':r.lathi.join(' · ');
+    if(!r.ok)return;
+    fkErgasia(b,async()=>{ const {error}=await sb.rpc('form_v2_orise_timi',{p_catalog:f.id,p_timi:r.timi}); if(error)throw error;
+      FK_L.list={st:'idle'}; fkReForma(); }, {done:'✓ '+t('Αποθηκεύτηκε η τιμή'), fail:t('Δεν αποθηκεύτηκε η τιμή')}); };
+}
 function fkKeimenaHTML(f){
   const os=fkOroi(fkReForma);
   const row=(lbl,kod,kat)=>`<tr><td>${esc(lbl)}</td><td><code style="overflow-wrap:anywhere">${esc(kod||'—')}</code></td><td>${kat}</td></tr>`;
@@ -21334,7 +21323,7 @@ function fkDimosieusiHTML(f){
     +'<div class="dim" style="margin-top:8px;font-size:12.5px">'+esc(kanena?t('Δεν έχεις δικαίωμα δημοσίευσης για αυτή τη φόρμα. Δημοσίευση και απόσυρση: ο Α.Σ.· κλείσιμο: και ο αρχηγός της δράσης ή του Τμήματος.')
       :t('Κάθε ενέργεια ζητά επιβεβαίωση και καταγράφεται στο Ιστορικό. Η βάση ξανακρίνει το δικαίωμα.'))+'</div>';
 }
-const FK_PRAXI=()=>({dimosieusi:t('Δημοσίευση'),kleisimo:t('Κλείσιμο'),aposyrsi:t('Απόσυρση'),eksagogi:t('Εξαγωγή υποβολών'),diagrafi:t('Διαγραφή υποβολής'),
+const FK_PRAXI=()=>({timi:t('Τιμή & δόσεις'),dimosieusi:t('Δημοσίευση'),kleisimo:t('Κλείσιμο'),aposyrsi:t('Απόσυρση'),eksagogi:t('Εξαγωγή υποβολών'),diagrafi:t('Διαγραφή υποβολής'),
   ypovoli:t('Νέα υποβολή'),diorthosi:t('Διόρθωση υποβολής'),katastasi:t('Αλλαγή κατάστασης υποβολής'),email:t('Email επιβεβαίωσης'),afairesi:t('Αφαίρεση από υποβολή'),
   efarmogi:t('Πέρασμα στο μητρώο'),aporripsi:t('Απόρριψη υποβολής'),elegxos:t('Έλεγχος υποβολής')});
 function fkIstorikoHTML(f){
@@ -21364,7 +21353,7 @@ function fkBodyHTML(tab){
     [t('Έκδοση ορισμού'),esc(f.ekdosi!=null?String(f.ekdosi):'—')],[t('Αποτύπωμα (sha256)'),'<code style="font-size:11.5px;word-break:break-all">'+esc(f.sha||'—')+'</code>'],
     [t('Ανοίγει'),esc(f.opens?fdate(f.opens):'—')],[t('Λήγει'),esc(f.closes?fdate(f.closes):'—')],[t('Πληρωμή'),esc(f.pliromi?t('ναι'):t('όχι'))],
     [t('Υποβολές'),esc(fkPlithos(f))+(f.dokimes?' <span class="dim">+ '+esc(t('{d} δοκιμ.',{d:f.dokimes}))+'</span>':'')]]);
-  if(tab==='stisimo')return fkStisimoHTML(f);
+  if(tab==='stisimo')return fkStisimoHTML(f)+fkTimiHTML(f);    
   if(tab==='keimena')return fkKeimenaHTML(f);
   if(tab==='dimosieusi')return fkDimosieusiHTML(f);
   if(tab==='ypovoles')return f.v2?'<div id="yv2Box" aria-live="polite">'+skelRows(4,44)+'</div>'
@@ -21399,15 +21388,15 @@ V.forma=()=>{
     const b=$('fkBack'); if(b)b.onclick=()=>route('formes'); return; }
   const head=`<div class="card pad" style="margin-bottom:10px"><button class="btn gh sm" id="fkBack">← ${esc(t('Όλες οι φόρμες'))}</button>
     <div style="margin-top:8px;overflow-wrap:anywhere"><b style="font-size:16px">${esc(f.title)}</b> ${fkPill(f.status)}</div><div class="dim" style="font-size:12.5px">${esc(FK_KIND()[f.kind]||t('χωρίς είδος'))} · ${esc(f.target)}</div></div>`;
-  const tabs=fkTabs().filter(x=>!f.dora||x.k==='stoixeia'||x.k==='ypovoles').map(x=>({k:x.k,t:x.t,i:x.i,fn:(box)=>{ (box||$('view')).innerHTML='<div class="card pad">'+fkBodyHTML(x.k)+'</div>'; }}));
+  const tabs=fkTabs().filter(x=>!f.dora||x.k==='stoixeia'||x.k==='ypovoles').map(x=>({k:x.k,t:x.t,i:x.i,fn:(box)=>{ (box||$('view')).innerHTML='<div class="card pad">'+fkBodyHTML(x.k)+'</div>'; if(x.k==='stisimo')fkTimiBind(f); }}));
   tabView('forma',tabs,head);
   { const h=$('ttl'); if(h)h.textContent=f.title; document.title=f.title+' · e76'; }
   document.querySelectorAll('[data-fktab]').forEach(b=>b.onclick=()=>{ const nm2=Object.fromEntries(fkTabs().map(x=>[x.k,x.t]))[b.dataset.fktab]; const tb=[...document.querySelectorAll('#view .stab')].find(x=>x.textContent.trim().includes(nm2)); if(tb)tb.click(); });
   document.querySelectorAll('[data-fkap]').forEach(b=>b.onclick=()=>fkPraxi(b,f,b.dataset.fkap));
-  fkBindFull();
+  fkBindFull(); fkTimiBind(f);
   if(typeof SUBTAB!=='undefined'&&SUBTAB.forma==='ypovoles'&&f.dora&&typeof fyDoraOpen==='function'&&document.getElementById('yv2Box'))fyDoraOpen(f);
   else if(typeof SUBTAB!=='undefined'&&SUBTAB.forma==='ypovoles'&&f.v2&&document.getElementById('yv2Box')&&typeof yv2Open==='function'){
-    YV2.formes.set(f.id,Object.assign({},f.v2,{eidos_fylaxis:f.kind,pliromi:f.pliromi})); yv2Open(f.id); }    
+    YV2.formes.set(f.id,Object.assign({},f.v2,{eidos_fylaxis:f.kind,pliromi:f.pliromi,timi:typeof timiApoOrismo==='function'?timiApoOrismo(f.orismos):null})); yv2Open(f.id); }    
   fkBindRetry();
   const b=$('fkBack'); if(b)b.onclick=()=>route('formes');
 };
@@ -21473,6 +21462,7 @@ async function yv2Open(id){
   if(YV2.f!==id||!document.body.contains(box))return;                    
   if(error){ console.warn('form_v2_ypovoles:',error.code); box.textContent='';
     box.append(yv2El('b',{text:f.title||f.code||''}),yv2El('p',{text:yv2Lathos(error)})); return; }
+  if(typeof yu2Fere==='function'){ await yu2Fere(f); if(YV2.f!==id||!document.body.contains(box))return; }    
   yv2Draw(box,f,data||[]);
 }
 const YV2_EMAIL_EIDH=['ekdilosi'];    
@@ -21484,12 +21474,14 @@ const YV2_STIL=()=>({pote:t('Ημερομηνία και ώρα'),arithmos:t('Α
 function yv2Stiles(f){
   const P=yv2Pedia(f), L=Object.assign(YV2_STIL(),f&&f.etiketes||{});    
   return [{id:'pote',label:L.pote,kind:'date'},{id:'arithmos',label:L.arithmos,kind:'text'},{id:'katastasi',label:L.katastasi,kind:'text'}]
-    .concat(P.filter(p=>p&&p.key).map(p=>({id:'p:'+p.key,key:p.key,typos:p.typos,label:p.label||p.key,kind:p.typos==='arithmos'?'num':p.typos==='imerominia'?'date':'text'})));
+    .concat(P.filter(p=>p&&p.key).map(p=>({id:'p:'+p.key,key:p.key,typos:p.typos,label:p.label||p.key,kind:p.typos==='arithmos'?'num':p.typos==='imerominia'?'date':'text'})))
+    .concat(typeof yu2Stiles==='function'?yu2Stiles(f):[]);           
 }
 function yv2Keimeno(r,c){
   if(c.id==='pote')return yv2Wra(r.pote);
   if(c.id==='arithmos')return r.arithmos||'';
   if(c.id==='katastasi')return yv2Kat(r.katastasi)+(r.dokimi?' · '+t('ΔΟΚΙΜΗ'):'')+(r.elegxos==='pending'?' · '+t('Περιμένει έλεγχο'):'');
+  if(String(c.id).startsWith('pl:'))return typeof yu2Keimeno==='function'?yu2Keimeno(YV2.formes.get(YU2.fid)||YU2.f||{},r,c):'';
   return yv2Timi((r.apantiseis||{})[c.key]);
 }
 function yv2MeraTimis(r,c){
@@ -21530,6 +21522,7 @@ function yv2Filtra(rows,C,F){
   return rows.filter(r=>{
     if(F.kind==='kanonikes'&&r.dokimi)return false;
     if(F.kind==='dokimi'&&!r.dokimi)return false;
+    if(F.pl&&F.pl!=='ola'&&typeof yu2Omada==='function'&&yu2Omada(YU2.f,r.sub_id)!==F.pl)return false;    
     if(q&&!(C||[]).some(c=>yv2Norm(yv2Keimeno(r,c)).includes(q)))return false;
     for(const id of Object.keys(col)){ const v=yv2Norm(col[id]).trim(); if(!v)continue;
       const c=(C||[]).find(x=>x.id===id); if(c&&!yv2Norm(yv2Keimeno(r,c)).includes(v))return false; }
@@ -21601,6 +21594,7 @@ function yv2Draw(box,f,rows){
       oninput:e=>{ S.F.q=e.target.value; re(); }}),
     yv2El('select',{id:'yv2Eidos','aria-label':t('Ποιες υποβολές'),class:'btn sm',onchange:e=>{ S.F.kind=e.target.value; re(); }},
       [['ola',t('Όλες')],['kanonikes',t('Κανονικές')],['dokimi',t('ΔΟΚΙΜΗ')]].map(([v,x])=>yv2El('option',{value:v,selected:S.F.kind===v},x))),
+    typeof yu2Filtro==='function'?yu2Filtro(f,S,re):null,                  
     yv2El('select',{id:'yv2Sort','aria-label':t('Ταξινόμηση'),class:'btn sm',onchange:e=>{ const i=e.target.value.lastIndexOf(':'); S.sort={id:e.target.value.slice(0,i),dir:+e.target.value.slice(i+1)}; re(); }},
       sortOpts.map(([v,x])=>yv2El('option',{value:v,selected:v===S.sort.id+':'+S.sort.dir},x))),
     yv2El('button',{class:'btn gh sm',type:'button',id:'yv2FiltraBtn','aria-expanded':'false','aria-controls':'yv2FiltraP',
@@ -21621,7 +21615,7 @@ function yv2Draw(box,f,rows){
         onclick:()=>m.fn(yv2Grammes(f,true))},m.label))    
       :yv2El('button',{class:'btn gh sm',type:'button',id:'yv2DelSel',style:'color:var(--bad)',onclick:()=>yv2SviseEpilegmenes(f,yv2Grammes(f,true))},t('Διαγραφή επιλεγμένων')),
     yv2El('button',{class:'btn gh sm',type:'button',id:'yv2SelClr',onclick:()=>{ S.sel.clear(); re(); }},t('Καθαρισμός επιλογής')));
-  box.append(ctl,filtraP,stilesP,selBar,yv2El('div',{id:'yv2Tbl',style:'overflow:auto'}));
+  box.append(ctl,typeof yu2SynolaEl==='function'?(yu2SynolaEl(f,rows)||''):'',filtraP,stilesP,selBar,yv2El('div',{id:'yv2Tbl',style:'overflow:auto'}));    
   re();
   if(typeof yx2Elegxos==='function')yx2Elegxos().then(y=>{ if(y&&YV2.st===S)re(); });    
 }
@@ -21678,7 +21672,8 @@ function yv2Grammi(f,r,C,S){
         :yv2El('td',{style:c.id==='pote'?'white-space:nowrap':'max-width:260px;overflow-wrap:anywhere',text:yv2Keimeno(r,c)})),
       yv2El('td',{},f.grammi?f.grammi(r):[yv2El('button',{class:'btn gh sm',type:'button','data-yv2del':r.sub_id,    
         'aria-label':t('Διαγραφή της υποβολής {a}',{a:r.arithmos||''}),disabled:!yv2Pliris(),'aria-describedby':yv2Pliris()?null:'yv2FullWhy',onclick:()=>yv2Svise(f,r)},t('Διαγραφή')),
-        typeof yx2Koumpi==='function'?yx2Koumpi(f,r):null]));
+        typeof yx2Koumpi==='function'?yx2Koumpi(f,r):null,
+        typeof yu2Koumpi==='function'?yu2Koumpi(f,r):null]));               
 }
 function yv2GrammiAllaxe(f,r){
   const S=YV2.st, W=document.getElementById('yv2Tbl'); if(!S||S.fid!==f.id||!W)return false;
@@ -22090,10 +22085,311 @@ const FORM=Object.freeze({
   fwKids:(...a)=>fwKids(...a),            
   fwLoad:(...a)=>fwLoad(...a),            
   formsByParents:(...a)=>formsByParents(...a),  
+  timi:(...a)=>timiYpologise(...a),         
+  timiElegxos:(...a)=>timiElegxos(...a),    
+  jccPoso:(...a)=>jccPoso(...a),            
+  timiKatastasi:(...a)=>timiKatastasi(...a),  
   esUrl:(...a)=>esUrl(...a),               
   esWait:(...a)=>esWait(...a),             
   get PAY_ES(){ return PAY_ES },           
 });
+
+const JCC_MONADA='lepta';
+function jccPoso(lepta){
+  if(!Number.isInteger(lepta)||lepta<0) throw new Error(t('jccPoso: θέλει ακέραια μη αρνητικά λεπτά, πήρε ')+lepta);
+  if(JCC_MONADA==='lepta') return String(lepta);
+  if(lepta%100) throw new Error(t('jccPoso: σε ακέραια ευρώ δεν χωράνε λεπτά (')+lepta+')');
+  return String(lepta/100);
+}
+
+function timiLepta(x){
+  if(x==null||x==='') return null;
+  const s=String(x).trim().replace(',','.');
+  if(!/^-?\d+(\.\d+)?$/.test(s)) return null;
+  const [a,b='']=s.replace('-','').split('.');
+  if(b.length>2) return NaN;                                    
+  const v=Number(a)*100+Number((b+'00').slice(0,2));
+  return s.startsWith('-')?-v:v;
+}
+function timiPosoLathos(x,ti){
+  const v=timiLepta(x);
+  if(v===null) return ti+t(': λείπει ή δεν είναι ποσό');
+  if(Number.isNaN(v)) return ti+t(': έως 2 δεκαδικά ψηφία');
+  if(v<0) return ti+t(': δεν μπορεί να είναι αρνητικό');
+  return '';
+}
+
+function timiElegxos(k){
+  const L=[]; const add=s=>{ if(s)L.push(s) };
+  if(!k||typeof k!=='object') return [t('λείπουν οι ρυθμίσεις τιμής')];
+  if(k.teli!=null) add(timiPosoLathos(k.teli,t('Τέλη επεξεργασίας')));
+  if(k.eidos==='atomo'){
+    add(timiPosoLathos(k.timi,t('Τιμή ανά άτομο')));
+    const DS=k.doseis||[];
+    DS.forEach((d,i)=>{ add(timiPosoLathos(d&&d.poso,t('Δόση ')+(i+1)));
+      if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d.prothesmia||'')) L.push(t('Δόση ')+(i+1)+t(': λείπει η προθεσμία (ΕΕΕΕ-ΜΜ-ΗΗ)')); });
+    for(let i=1;i<DS.length;i++) if(DS[i]&&DS[i-1]&&DS[i].prothesmia&&DS[i-1].prothesmia&&DS[i].prothesmia<=DS[i-1].prothesmia)
+      L.push(t('Δόση ')+(i+1)+t(': η προθεσμία πρέπει να είναι μετά την προηγούμενη (σειρά δόσεων)'));
+    if(DS.length&&!L.length){ const sum=DS.reduce((a,d)=>a+timiLepta(d.poso),0), tl=timiLepta(k.timi);
+      if(sum!==tl) L.push(t('Το άθροισμα των δόσεων (')+(sum/100)+t(' €) δεν ισούται με την τιμή ανά άτομο (')+(tl/100)+' €)'); }
+    if(k.adelfia){ add(timiPosoLathos(k.adelfia.poso,t('Έκπτωση αδελφών')));
+      const apo=k.adelfia.apo??2, mexri=k.adelfia.mexri??3;
+      if(!Number.isInteger(apo)||!Number.isInteger(mexri)||apo<2||mexri<apo) L.push(t('Έκπτωση αδελφών: «από» 2 και πάνω, «μέχρι» όχι μικρότερο από «από»'));
+      const P=k.adelfia.pigi;
+      if(P!=null){ if(!Array.isArray(P)||!P.length) L.push(t('Έκπτωση αδελφών: οι πηγές πρέπει να είναι λίστα'));
+        else { P.forEach((x,i)=>{ add(timiPosoLathos(x&&x.poso,t('Πηγή επιχορήγησης ')+(i+1))); if(!x||!x.apo) L.push(t('Πηγή επιχορήγησης ')+(i+1)+t(': λείπει το «από»')); });
+          if(!L.length&&P.reduce((a,x)=>a+timiLepta(x.poso),0)!==timiLepta(k.adelfia.poso)) L.push(t('Έκπτωση αδελφών: οι πηγές δεν αθροίζουν στο ποσό της επιχορήγησης')); } } }
+  } else if(k.eidos==='eidi'){
+    const E=k.eidi||[]; if(!E.length) L.push(t('Δεν υπάρχουν είδη'));
+    const ids=new Set();
+    E.forEach((e,i)=>{ const ti=t('Είδος ')+(e&&e.id||i+1); add(timiPosoLathos(e&&e.timi,ti));
+      if(!e||!e.id) L.push(t('Είδος ')+(i+1)+t(': λείπει το id')); else if(ids.has(e.id)) L.push(ti+t(': διπλό id')); else ids.add(e.id);
+      if(e&&e.max!=null&&!(Number.isInteger(e.max)&&e.max>0)) L.push(ti+t(': το όριο πρέπει να είναι θετικός ακέραιος')); });
+  } else if(k.eidos==='eleuthero'){
+    const f=k.eleuthero||{};
+    if(f.elaxisto!=null) add(timiPosoLathos(f.elaxisto,t('Ελάχιστο ποσό')));
+    if(f.megisto!=null) add(timiPosoLathos(f.megisto,t('Μέγιστο ποσό')));
+    if(!L.length&&f.elaxisto!=null&&f.megisto!=null&&timiLepta(f.megisto)<timiLepta(f.elaxisto)) L.push(t('Το μέγιστο είναι μικρότερο από το ελάχιστο'));
+  } else L.push(t('Άγνωστο είδος τιμής: ')+k.eidos);
+  return L;
+}
+
+function timiYpologise(k,ep){
+  ep=ep||{}; const lathi=timiElegxos(k).slice(), pr=[]; let diath=false;
+  const out=(doseis)=>{ const ok=!lathi.length;
+    const DS=ok?doseis.map(d=>Object.assign(d,{pros_jcc:jccPoso(d.pliroteo)})):[];
+    return {ok, lathi, proeidopoiiseis:pr, doseis:DS, sinolo:DS.reduce((a,d)=>a+d.pliroteo,0), epixorigisi_diathesimi:ok&&diath}; };
+  if(lathi.length) return out([]);
+  const teli=k.teli!=null?timiLepta(k.teli):0;
+  if(k.eidos==='atomo'){
+    const n=ep.paidia;
+    if(!Number.isInteger(n)||n<1){ lathi.push(t('Χρειάζεται τουλάχιστον ένα παιδί')); return out([]); }
+    const DS=(k.doseis&&k.doseis.length)?k.doseis:[{prothesmia:null,poso:k.timi}];
+    let m=ep.adelfia_plirosan==null?0:ep.adelfia_plirosan;
+    if(!Number.isInteger(m)||m<0){ lathi.push(t('Τα αδέλφια που εξόφλησαν πρέπει να είναι ακέραιος ≥ 0')); return out([]); }
+    const xeir=ep.epixorigisi_apo_diaxeiristi;
+    if(xeir!=null){ if(!xeir||!xeir.apo||!/^\d{4}-\d{2}-\d{2}/.test(xeir.pote||'')){ lathi.push(t('Χειροκίνητη επιχορήγηση: χρειάζεται ποιος και πότε')); return out([]); }
+      if(m<1) m=1; }
+    let ekp=0, nEkp=0;
+    if(k.adelfia&&m>=1){ const apo=k.adelfia.apo??2, mexri=k.adelfia.mexri??3, ana=timiLepta(k.adelfia.poso);
+      for(let i=m+1;i<=m+n;i++) if(i>=apo&&i<=mexri){ ekp+=ana; nEkp++; } }
+    diath=nEkp>0;
+    if(ep.xoris_epixorigisi){ ekp=0; nEkp=0; }
+    return out(DS.map((d,i)=>{ const timi=timiLepta(d.poso)*n, last=i===DS.length-1;
+      let e=last?ekp:0;
+      if(e>timi){ pr.push(t('Η έκπτωση αδελφών (')+(e/100)+t(' €) ξεπερνά την τελευταία δόση (')+(timi/100)+t(' €)· κόπηκε στο ποσό της δόσης')); e=timi; }
+      const r={ar:i+1, prothesmia:d.prothesmia||null, timi, ekptosi:e, teli:teli*n, pliroteo:timi-e+teli*n};
+      if(e&&k.adelfia.pigi){ let rest=e; const P=k.adelfia.pigi;
+        r.ekptosi_pigi=P.map((x,j)=>{ const v=j===P.length-1?rest:Math.min(rest,Math.round(e*timiLepta(x.poso)/(ekp||1))); rest-=v; return {apo:x.apo, lepta:v}; }); }
+      return r; }));
+  }
+  if(k.eidos==='eidi'){
+    const sel=ep.eidi||{}, M=new Map((k.eidi||[]).map(e=>[e.id,e])); let timi=0, n=0;
+    Object.keys(sel).forEach(id=>{ const q=sel[id], e=M.get(id);
+      if(!e){ lathi.push(t('Άγνωστο είδος: ')+id); return; }
+      if(!Number.isInteger(q)||q<0){ lathi.push(t('Είδος ')+id+t(': η ποσότητα πρέπει να είναι ακέραιος')); return; }
+      if(e.max!=null&&q>e.max){ lathi.push(t('Είδος ')+id+t(': πάνω από το όριο (')+e.max+')'); return; }
+      timi+=timiLepta(e.timi)*q; n+=q; });
+    if(!lathi.length&&!n) lathi.push(t('Δεν επιλέχθηκε κανένα είδος'));
+    return out([{ar:1, prothesmia:null, timi, ekptosi:0, teli, pliroteo:timi+teli}]);
+  }
+  const f=k.eleuthero||{}, v=timiLepta(ep.eleuthero);
+  if(v===null||Number.isNaN(v)||v<=0) lathi.push(t('Το ποσό πρέπει να είναι θετικό, έως 2 δεκαδικά'));
+  else { if(f.elaxisto!=null&&v<timiLepta(f.elaxisto)) lathi.push(t('Το ελάχιστο ποσό είναι ')+String(f.elaxisto).replace('.',',')+' €');
+         if(f.megisto!=null&&v>timiLepta(f.megisto)) lathi.push(t('Το μέγιστο ποσό είναι ')+String(f.megisto).replace('.',',')+' €'); }
+  return out([{ar:1, prothesmia:null, timi:v||0, ekptosi:0, teli, pliroteo:(v||0)+teli}]);
+}
+
+const TIMI_KINISEIS=['jcc','metrita','trapeza','kalypsi','prothesmia','epixorigisi'];    
+function timiKatastasi(doseis,kiniseis,simera){
+  const lathi=[], DS=doseis||[], K=kiniseis||[];
+  K.forEach((x,i)=>{ const ti=t('Κίνηση ')+(i+1);
+    if(!x||!TIMI_KINISEIS.includes(x.eidos)){ lathi.push(ti+t(': άγνωστο είδος')); return; }
+    if(!Number.isInteger(x.dosi)||x.dosi<1||x.dosi>DS.length) lathi.push(ti+t(': άγνωστη δόση'));
+    if('logos' in x) lathi.push(ti+t(': δεν γράφεται λόγος — μόνο ποιος και πότε'));
+    if(x.eidos!=='jcc'&&(!x.apo||!/^\d{4}-\d{2}-\d{2}/.test(x.pote||''))) lathi.push(ti+t(': χρειάζεται ποιος και πότε'));
+    if(x.eidos==='prothesmia'){ if(!/^\d{4}-\d{2}-\d{2}$/.test(x.nea||'')) lathi.push(ti+t(': λείπει η νέα προθεσμία')); }
+    else if(!Number.isInteger(x.lepta)||x.lepta<=0) lathi.push(ti+t(': το ποσό πρέπει να είναι θετικά ακέραια λεπτά')); });
+  if(lathi.length) return {ok:false, lathi, doseis:[], ypoloipo:null, teleftaia_exoflimeni:false};
+  const out=DS.map(d=>{ const mine=K.filter(x=>x.dosi===d.ar), vasi=d.timi-d.ekptosi;
+    const plir=mine.filter(x=>['jcc','metrita','trapeza','epixorigisi'].includes(x.eidos)).reduce((a,x)=>a+x.lepta,0);
+    const epix=mine.filter(x=>x.eidos==='epixorigisi').reduce((a,x)=>a+x.lepta,0);
+    const kal=mine.filter(x=>x.eidos==='kalypsi').reduce((a,x)=>a+x.lepta,0);
+    const nees=mine.filter(x=>x.eidos==='prothesmia').map(x=>x.nea).sort();
+    const prothesmia=nees.length?nees[nees.length-1]:d.prothesmia;
+    let katastasi;
+    if(plir+kal>=vasi) katastasi=kal>0?'kalyfthike':'plirothike';
+    else if(nees.length&&(!simera||prothesmia>=simera)) katastasi='paratasi';
+    else if(plir+kal>0) katastasi='meriki';
+    else if(prothesmia&&simera&&prothesmia<simera) katastasi='ekprothesmi';
+    else katastasi='anoixti';
+    return {ar:d.ar, vasi, plirothike:plir, kalyfthike:kal, epixorigisi:epix, ypoloipo:Math.max(0,vasi-plir-kal), prothesmia, katastasi}; });
+  const last=out[out.length-1];
+  return {ok:true, lathi, doseis:out, ypoloipo:out.reduce((a,x)=>a+x.ypoloipo,0),
+          teleftaia_exoflimeni:!!last&&(last.katastasi==='plirothike'||last.katastasi==='kalyfthike')};
+}
+
+function timiApoOrismo(o){
+  const T=o&&o.timi; if(!T||typeof T!=='object'||!(Number(T.vasi)>0))return null;
+  const k={eidos:'atomo', timi:Number(T.vasi)};
+  if(T.teli!=null)k.teli=T.teli;
+  if(Array.isArray(T.doseis)&&T.doseis.length)k.doseis=T.doseis.map(d=>({prothesmia:d.prothesmia,poso:d.poso}));
+  if(T.adelfia&&typeof T.adelfia==='object')k.adelfia=Object.assign({},T.adelfia);
+  return k;
+}
+const YU2={fid:null, K:new Map(), A:new Map(), diax:false, simera:null};
+const YU2_LEX={plirothike:t('πληρώθηκε'), kalyfthike:t('καλύφθηκε'), meriki:t('μερική'), ekprothesmi:t('εκπρόθεσμη'), anoixti:t('ανοιχτή')};
+const yu2Euro=l=>(l==null?'':(Math.round(l)/100).toFixed(2).replace('.',',')+' €');
+const yu2Mera=d=>{ const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(d||'')); return m?m[3]+'/'+m[2]+'/'+m[1]:''; };
+const yu2Exei=f=>!!(f&&f.pliromi===true&&f.timi&&typeof f.timi==='object');
+function yu2Stiles(f){
+  if(!yu2Exei(f))return [];
+  return [{id:'pl:katastasi',label:t('Πληρωμή'),kind:'text'},{id:'pl:ypoloipo',label:t('Υπόλοιπο'),kind:'num'}];
+}
+function yu2Fortose(f,rows,diax,simera,adelfia){
+  YU2.fid=f&&f.id; YU2.f=f||null; YU2.diax=!!diax; YU2.simera=simera||null; YU2.K=new Map();
+  YU2.A=new Map(Object.entries(adelfia||{}));                           
+  (rows||[]).forEach(r=>{ if(!r||!r.submission_id)return; if(!YU2.K.has(r.submission_id))YU2.K.set(r.submission_id,[]); YU2.K.get(r.submission_id).push(r); });
+}
+async function yu2Fere(f){
+  if(!yu2Exei(f)){ yu2Fortose(f,[],false,null); return; }
+  let rows=[], diax=false; const adelfia={};
+  try{ const a=await sb.rpc('form_kiniseis_tis_formas',{p_catalog:f.id}); if(!a.error)rows=a.data||[]; else console.warn('form_kiniseis_tis_formas:',a.error.code);
+       const b=await sb.rpc('form_kiniseis_diaxeiristis',{p_catalog:f.id}); diax=!b.error&&b.data===true;
+       if(diax&&f.timi&&f.timi.adelfia){ const c=await sb.rpc('form_v2_adelfia_tis_formas',{p_catalog:f.id});    
+         if(!c.error)(c.data||[]).forEach(x=>{ if(x&&x.submission_id)adelfia[x.submission_id]=Number(x.plirosan)||0; }); } }catch(e){}
+  yu2Fortose(f,rows,diax,typeof todayCY==='function'?todayCY():null,adelfia);
+}
+function yu2Katastasi(f,subId){
+  if(!yu2Exei(f)||YU2.fid!==f.id||typeof timiYpologise!=='function')return null;
+  const y=timiYpologise(f.timi,{paidia:1}); if(!y.ok)return null;
+  const raw=(YU2.K.get(subId)||[]).filter(k=>!k.akyromeni);
+  const krymmeni=new Set(raw.filter(k=>k.eidos==='taktopoiithike').map(k=>k.dosi));
+  const K=raw.map(k=>{ const e=k.eidos==='taktopoiithike'?'kalypsi':k.eidos, x={eidos:e, dosi:k.dosi};
+    if(e==='prothesmia'){ x.nea=k.nea_prothesmia; } else x.lepta=k.lepta;
+    if(e!=='jcc'){ x.apo=k.apo||'—'; x.pote=String(k.pote||YU2.simera||'1970-01-01'); }
+    return x; });
+  const s=timiKatastasi(y.doseis,K,YU2.simera); return s.ok?{s,krymmeni}:null;
+}
+function yu2Synopsi(f,subId){
+  const z=yu2Katastasi(f,subId); if(!z)return null; const s=z.s;
+  return {ypoloipo:s.ypoloipo, keimeno:s.doseis.map(d=>t('Δ{n}',{n:d.ar})+' '+(d.katastasi==='paratasi'?t('παράταση ως {d}',{d:yu2Mera(d.prothesmia)})
+      :d.katastasi==='kalyfthike'&&z.krymmeni.has(d.ar)?t('τακτοποιήθηκε'):t(YU2_LEX[d.katastasi]||d.katastasi))
+      +(d.epixorigisi&&(d.katastasi==='plirothike'||d.katastasi==='kalyfthike')?' ('+t('επιχορήγηση αδελφών')+')':'')).join(' · ')};
+}
+function yu2Omada(f,subId){
+  const z=yu2Katastasi(f,subId); if(!z)return null; const DS=z.s.doseis, sim=YU2.simera;
+  if(DS.every(d=>d.katastasi==='plirothike'||d.katastasi==='kalyfthike'))return 'exoflimeni';
+  if(DS.some(d=>d.katastasi==='ekprothesmi'||(d.katastasi==='meriki'&&sim&&d.prothesmia&&d.prothesmia<sim)))return 'ekprothesmi';
+  if(DS.some(d=>d.katastasi==='paratasi'))return 'paratasi';
+  return 'anoixti';
+}
+function yu2Synola(f,rows){
+  const o={plithos:0,anamenomeno:0,eispraxthikan:0,kalyfthikan:0,ypoloipo:0,ana:{exoflimeni:0,paratasi:0,ekprothesmi:0,anoixti:0}};
+  (rows||[]).forEach(r=>{ const z=yu2Katastasi(f,r.sub_id); if(!z)return; o.plithos++;
+    z.s.doseis.forEach(d=>{ o.anamenomeno+=d.vasi; o.eispraxthikan+=d.plirothike; o.kalyfthikan+=d.kalyfthike; o.ypoloipo+=d.ypoloipo; });
+    const g=yu2Omada(f,r.sub_id); if(g)o.ana[g]++; });
+  return o;
+}
+function yu2SynolaKeimeno(f,o){
+  if(!o||!o.plithos)return '';
+  const P=[t('Αναμένονται {x}',{x:yu2Euro(o.anamenomeno)})];
+  if(YU2.diax){ P.push(t('Εισπράχθηκαν {x}',{x:yu2Euro(o.eispraxthikan)})); if(o.kalyfthikan)P.push(t('Καλύφθηκαν από το Σύστημα {x}',{x:yu2Euro(o.kalyfthikan)})); }
+  else P.push(t('Εισπράχθηκαν/τακτοποιήθηκαν {x}',{x:yu2Euro(o.eispraxthikan+o.kalyfthikan)}));
+  P.push(t('Υπόλοιπο {x}',{x:yu2Euro(o.ypoloipo)}));
+  const A=o.ana; [['exoflimeni',t('Εξοφλημένες')],['paratasi',t('Με παράταση')],['ekprothesmi',t('Εκπρόθεσμες')],['anoixti',t('Ανοιχτές')]]
+    .forEach(([k,l])=>{ if(A[k])P.push(t(l)+' '+A[k]); });
+  return P.join(' · ');
+}
+function yu2SynolaEl(f,rows){
+  const x=yu2Exei(f)?yu2SynolaKeimeno(f,yu2Synola(f,rows)):''; if(!x)return null;
+  return yv2El('div',{id:'yu2Synola',class:'pill',style:'display:block;white-space:normal;margin:6px 0;font-size:12.5px;padding:6px 10px',text:x});
+}
+function yu2Filtro(f,S,re){
+  if(!yu2Exei(f))return null;
+  return yv2El('select',{id:'yu2Pl','aria-label':t('Πληρωμή'),class:'btn sm',onchange:e=>{ S.F.pl=e.target.value; re(); }},
+    [['ola',t('Πληρωμή: όλες')],['ekprothesmi',t('Εκπρόθεσμες')],['paratasi',t('Με παράταση')],['anoixti',t('Ανοιχτές')],['exoflimeni',t('Εξοφλημένες')]]
+      .map(([v,x])=>yv2El('option',{value:v,selected:(S.F.pl||'ola')===v},x)));
+}
+function yu2Keimeno(f,r,c){
+  const s=yu2Synopsi(f,r.sub_id); if(!s)return '—';
+  return c.id==='pl:ypoloipo'?yu2Euro(s.ypoloipo):s.keimeno;
+}
+function yu2Epiloges(f,subId){
+  const E=['metrita','trapeza','kalypsi','prothesmia'];
+  if(f&&f.timi&&f.timi.adelfia&&(Number(YU2.A.get(subId))||0)>=1)E.push('epixorigisi');
+  return E.concat(['akyrosi']);
+}
+const yu2Teleftaia=f=>{ const DS=f&&f.timi&&Array.isArray(f.timi.doseis)?f.timi.doseis:[]; return Math.max(1,DS.length); };
+function yu2Kinisi(o,f){
+  const dosi=parseInt(o&&o.dosi,10), eidos=o&&o.eidos;
+  if(eidos==='epixorigisi'){
+    const A=f&&f.timi&&f.timi.adelfia, l=A&&typeof timiLepta==='function'?timiLepta(A.poso):null;
+    if(!Number.isInteger(dosi)||dosi!==yu2Teleftaia(f)||!l||Number.isNaN(l)||l<=0)return {ok:false};
+    return {ok:true,args:{p_dosi:dosi,p_eidos:eidos,p_lepta:l,p_nea_prothesmia:null}};
+  }
+  if(!Number.isInteger(dosi)||dosi<1||!['metrita','trapeza','kalypsi','prothesmia'].includes(eidos))return {ok:false};
+  if(eidos==='prothesmia'){ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(o.nea||'')))return {ok:false};
+    return {ok:true,args:{p_dosi:dosi,p_eidos:eidos,p_lepta:null,p_nea_prothesmia:o.nea}}; }
+  const l=typeof timiLepta==='function'?timiLepta(o.poso):null;
+  if(l==null||Number.isNaN(l)||l<=0)return {ok:false};
+  return {ok:true,args:{p_dosi:dosi,p_eidos:eidos,p_lepta:l,p_nea_prothesmia:null}};
+}
+const yu2MporeiKoumpi=f=>yu2Exei(f)&&YU2.fid===f.id&&YU2.diax;
+function yu2Koumpi(f,r){
+  if(!yu2MporeiKoumpi(f))return null;
+  return yv2El('button',{class:'btn gh sm',type:'button','data-yu2':r.sub_id,'aria-label':t('Πληρωμή της υποβολής {a}',{a:r.arithmos||''}),
+    onclick:()=>yu2Energeia(f,r)},t('Πληρωμή'));
+}
+async function yu2Energeia(f,r){
+  if(YV2.busy)return;
+  const y=timiYpologise(f.timi,{paidia:1}); if(!y.ok)return;
+  const LBL={metrita:t('Μετρητά'),trapeza:t('Τράπεζα'),kalypsi:t('Κάλυψη από το Σύστημα'),prothesmia:t('Νέα προθεσμία'),
+    epixorigisi:t('Επιχορήγηση αδελφών'),akyrosi:t('Ακύρωση κίνησης')};
+  const ti=await dlg({msg:t('Πληρωμή · {a}',{a:r.arithmos||''})+'\n\n'+(yu2Synopsi(f,r.sub_id)||{}).keimeno,
+    choices:yu2Epiloges(f,r.sub_id).map((v,i)=>({v,t:LBL[v],primary:i===0})).concat([{v:null,t:t('Άκυρο')}])});
+  if(!ti)return;
+  if(ti==='akyrosi')return yu2Akyrosi(f,r);
+  if(ti==='epixorigisi'){
+    const k=yu2Kinisi({dosi:yu2Teleftaia(f),eidos:'epixorigisi'},f); if(!k.ok)return;
+    const ok=await dlg({msg:t('Επιχορήγηση αδελφών {x} στη Δ{n};',{x:yu2Euro(k.args.p_lepta),n:k.args.p_dosi})+'\n\n'
+      +t('Η βάση βρήκε αδέλφι που έχει ήδη εξοφλήσει την τελευταία του δόση. Καταγράφεται ποιος και πότε.'),ok:t('Καταχώρηση')});
+    if(ok!==true)return;
+    return yu2Grapse(f,r,k);
+  }
+  const dosi=y.doseis.length===1?1:await dlg({msg:t('Ποια δόση;'),
+    choices:y.doseis.map(d=>({v:d.ar,t:t('Δ{n}',{n:d.ar})+(d.prothesmia?' · '+yu2Mera(d.prothesmia):'')})).concat([{v:null,t:t('Άκυρο')}])});
+  if(!dosi)return;
+  const isP=ti==='prothesmia';
+  const v=await dlg({msg:isP?t('Νέα προθεσμία για τη Δ{n} (ΕΕΕΕ-ΜΜ-ΗΗ)',{n:dosi})+'\n\n'+t('Καμία υπενθύμιση ως τότε· η δόση δεν φαίνεται «απλήρωτη».')
+      :t('Ποσό για τη Δ{n} (€)',{n:dosi})+(ti==='kalypsi'?'\n\n'+t('Μην γράψεις λόγο — καταγράφεται μόνο ποιος και πότε.'):''),
+    input:true, placeholder:isP?'2027-06-30':'0,00', ok:t('Καταχώρηση')});
+  if(v==null)return;
+  const k=yu2Kinisi(isP?{dosi,eidos:ti,nea:String(v).trim()}:{dosi,eidos:ti,poso:v},f);
+  if(!k.ok){ toast(t('Λάθος ποσό ή ημερομηνία — τίποτα δεν καταχωρήθηκε')); return; }
+  return yu2Grapse(f,r,k);
+}
+async function yu2Grapse(f,r,k){
+  YV2.busy=true;
+  try{ const {error}=await sb.rpc('form_kinisi_kataxorisi',Object.assign({p_submission:r.sub_id},k.args));
+    if(error){ toast(t('Δεν καταχωρήθηκε')+' ('+(error.code||'')+')'); return; }
+    await yu2Fere(f); toast('✓ '+t('Καταχωρήθηκε')); yv2GrammiAllaxe(f,r);
+  }finally{ YV2.busy=false; }
+}
+async function yu2Akyrosi(f,r){
+  const L=(YU2.K.get(r.sub_id)||[]).filter(k=>!k.akyromeni&&k.eidos!=='jcc'&&k.id);
+  if(!L.length){ toast(t('Δεν υπάρχει κίνηση για ακύρωση')); return; }
+  const lab=k=>t('Δ{n}',{n:k.dosi})+' · '+(k.eidos==='prothesmia'?t('προθεσμία')+' '+yu2Mera(k.nea_prothesmia)
+    :({metrita:t('μετρητά'),trapeza:t('τράπεζα'),kalypsi:t('κάλυψη'),taktopoiithike:t('τακτοποίηση'),epixorigisi:t('επιχορήγηση αδελφών')}[k.eidos]||k.eidos)+' '+yu2Euro(k.lepta));
+  const id=await dlg({msg:t('Ποια κίνηση ακυρώνεται;')+'\n\n'+t('Δεν σβήνεται — μένει στο ίχνος ως ακυρωμένη.'),
+    choices:L.map(k=>({v:k.id,t:lab(k)})).concat([{v:null,t:t('Άκυρο')}])});
+  if(!id)return;
+  YV2.busy=true;
+  try{ const {error}=await sb.rpc('form_kinisi_akyrosi',{p_kinisi:id});
+    if(error){ toast(t('Δεν ακυρώθηκε')+' ('+(error.code||'')+')'); return; }
+    await yu2Fere(f); toast('✓ '+t('Ακυρώθηκε')); yv2GrammiAllaxe(f,r);
+  }finally{ YV2.busy=false; }
+}
 V.certq=()=>tabView('certq',[
   {k:'q',   t:'Προς επιβεβαίωση', i:'shield', fn:certqBody,
    d:'χαρτιά που περιμένουν να τα δεις'},
@@ -24020,6 +24316,13 @@ function deskSheet(kids){
 </body></html>`);
   w.document.close(); setTimeout(()=>w.print(),400);
 }
+
+KOMM.reg({
+  id:'drasi-egrafes-bebaiosis', module:dv('ΔΡΑ'),
+  karteles:[
+    {k:'reg', othoni:'enroll', seira:10, titlos:'Βεβαιώσεις μελών', eikonidio:'book', fn:enrollBody, perigrafi:'προς εκτύπωση'}
+  ]
+});
 const efcAdmin=()=>isAdminUI();
 const efcHats=()=>(D.ph||[]).filter(h=>h.person_id===ME.person_id&&!h.valid_to);
 const efcIsAS=()=>efcHats().some(h=>h.role_code==='AS');
@@ -29113,6 +29416,7 @@ const DRA=Object.freeze({
   enrollFilter:(sec,only)=>{ ENSEC=sec; ENONLY=only },    
   efdSignExport:(...a)=>efdSignExport(...a),              
   gsSyncApol:(...a)=>gsSyncApol(...a),     
+  evWholeSec:(...a)=>evWholeSec(...a),     
 });
 const SYM=Object.freeze({
   get PA_NO(){ return PA_NO },         
@@ -29656,6 +29960,7 @@ async function efdsApply(zip,xml,kit){
   return xml.replace(/<w:r\b(?:(?!<\/w:r>)[\s\S])*?E76SIGSLOT[\s\S]*?<\/w:r>/,runs).replace(/E76SIGSLOT/g,''); }
 const PA_WENT='Συμμετείχε', PA_DECL='Δηλώθηκε', PA_NO='Δεν ήρθε';
 const paWent=x=>!!x&&x.status===PA_WENT;
+const evWholeSec=(e,sec)=>!!e&&!!sec&&Array.isArray(e.whole_secs)&&e.whole_secs.includes(sec)&&evSecs(e).includes(sec);
 const evPast=e=>!!e&&!!e.event_date&&e.event_date<=isoLocal(new Date());
 function paHistory(pid){
   return (D.pa||[]).filter(x=>x.person_id===pid&&paWent(x))
@@ -31459,6 +31764,55 @@ function ptsBody(){
 }
 
 qReg('pts',{ send:j=>ptsSend(j), label:()=>dv('βαθμολογία') });     
+const paLive=x=>!!x&&!/ακυρ/i.test(x.status||'')&&x.status!==dv('Δεν ήρθε');
+function paOnDay(pid,day){
+  if(!pid||!day)return null;
+  for(const x of (D.pa||[])){ if(x.person_id!==pid||!paLive(x))continue;
+    const e=(D.ev||[]).find(v=>v.id===x.event_id); if(!e||!e.event_date||e.hidden)continue;
+    if(String(e.event_date)<=day&&day<=String(e.end_date||e.event_date))return e; }
+  return null;
+}
+function paLastAct(pid){
+  const td=todayISO(); let best=null;
+  (D.pa||[]).forEach(x=>{ if(x.person_id!==pid||!paLive(x))return; const e=(D.ev||[]).find(v=>v.id===x.event_id);
+    const d=e&&String(e.end_date||e.event_date||''); if(d&&d<=td&&(!best||d>best))best=d; });
+  return best;
+}
+const attEff=(s,pid,stored)=>stored||(paOnDay(pid,s&&s.session_date)?ATT_EV:null);
+function sesCount(s){
+  const a=D.att.filter(x=>x.session_id===s.id), p=a.filter(x=>x.status==='Παρών').length, ab=a.filter(x=>x.status==='Απών').length;
+  const marked=new Set(a.map(x=>x.person_id));
+  const roster=D.bh.filter(k=>(k.kind||'')==='Μέλος'&&k.status==='Ενεργός'&&inYear(k)&&secOf(k)===s.section);
+  const ev=a.filter(x=>x.status===ATT_EV).length+roster.filter(k=>!marked.has(k.id)&&paOnDay(k.id,s.session_date)).length;
+  const n=roster.length;
+  return {p, ab, ev, n, un:Math.max(0,n-p-ab-ev), marked:a.length>0};
+}
+
+function riskList(){
+  const out=[];
+  ['Αγέλη','Ομάδα','Κοινότητα'].forEach(sec=>{
+    const ses=D.ss.filter(s=>s.section===sec&&s.scout_year===YEAR&&sesDone(s)).sort((a,b)=>a.session_date<b.session_date?-1:1);
+    if(ses.length<3)return;
+    const last=ses.slice(-6).map(s=>s.id), l3=ses.slice(-3).map(s=>s.id);
+    const mem=D.bh.filter(p=>(p.kind||'')==='Μέλος'&&secOf(p)===sec&&inYear(p)&&p.status==='Ενεργός');
+    mem.forEach(p=>{
+      const rec=D.att.filter(a=>a.person_id===p.id);
+      if(!rec.length)return;
+      const map={}; rec.forEach(a=>map[a.session_id]=a.status);
+      ses.forEach(x=>{ map[x.id]=attEff(x,p.id,map[x.id]); });    
+      const ok=v=>v==='Παρών'||v===ATT_EV;
+      const miss3=l3.filter(id=>map[id]==='Απών').length;
+      const l6=last.map(id=>map[id]).filter(Boolean);
+      const pct=l6.length?Math.round(100*l6.filter(ok).length/l6.length):null;
+      const seenS=ses.filter(s=>ok(map[s.id])).pop(), seen=seenS?seenS.session_date:null, act=paLastAct(p.id);
+      const l3from=(ses[ses.length-3]||{}).session_date;
+      if(act&&l3from&&act>=l3from)return;
+      if(miss3>=(TH.absencesInRow||3)||(pct!==null&&pct<=(TH.lowAttendancePct||34)))
+        out.push({p,sec,miss3,pct,last:[seen,act].filter(Boolean).sort().pop()||null,grp:(myOf(p)||{}).group_name});
+    });
+  });
+  return out.sort((a,b)=>b.miss3-a.miss3||(a.pct??0)-(b.pct??0));
+}
 D.gst=D.gst||[];
 const gstRows=sid=>(D.gst||[]).filter(g=>g.session_id===sid);
 const gstKey=g=>g.waitlist_id?'w:'+g.waitlist_id:'n:'+String(g.name||'').trim().toLowerCase();
@@ -31783,7 +32137,7 @@ function towerHTML(o){
       <b style="font-size:17px;min-width:28px;text-align:right">${w.n}</b></button>`).join('')}</div>`
     :`<div class="card pad dim" style="margin-bottom:14px;font-size:13.5px">${t('Τίποτα δεν περιμένει δική σου απόφαση — όλα καλά.')}</div>`;
 
-  const had=new Set((D.att||[]).map(a=>a.session_id)), risk=riskList(), reqs=(D.dr||[]).filter(r=>r.active!==false);
+  const had=new Set((D.att||[]).map(a=>a.session_id)), risk=SAB.riskList(), reqs=(D.dr||[]).filter(r=>r.active!==false);
   const secs=MEMSECS().filter(s=>D.bh.some(p=>(p.kind||'')===dv('Μέλος')&&p.status===dv('Ενεργός')&&inYear(p)&&secOf(p)===s));
   const isMeet=x=>[dv('Συγκέντρωση'),dv('Ειδική συγκέντρωση')].includes(x.session_type||dv('Συγκέντρωση'))&&!/κυρώ|ναβλ/.test(x.status||'');
   const row=(attrs,cls,txt)=>`<button class="twr" ${attrs} style="display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:8px 12px;cursor:pointer;color:inherit;font:inherit;font-size:13px">
@@ -31949,6 +32303,10 @@ const SAB=Object.freeze({
   gstLoad:(...a)=>gstLoad(...a),             
   gstPresent:(...a)=>gstPresent(...a),       
   attRegisterHTML:(...a)=>attRegisterHTML(...a),  
+  paOnDay:(...a)=>paOnDay(...a),             
+  attEff:(...a)=>attEff(...a),               
+  sesCount:(...a)=>sesCount(...a),           
+  riskList:(...a)=>riskList(...a),           
 });
 V.members=()=>{
   const list=D.bh.filter(p=>(p.kind||'')==='Μέλος'&&p.status==='Ενεργός'&&inYear(p)&&inScope(p)).sort(sortByName);
@@ -32927,7 +33285,7 @@ async function undoRow(table, id, before, memRow){
 }
 
 function attendBody(){
-  const risk=riskList();
+  const risk=SAB.riskList();
   $('view').innerHTML=`<div style="display:flex;gap:8px;margin-bottom:14px">
       <button class="btn p sm" id="tabRisk">${ic('msg',14)} Λείπουν συχνά (${risk.length})</button>
       <button class="btn sm" id="tabAll">${ic('check',14)} Προσέλευση ανά τμήμα</button></div>
@@ -32952,13 +33310,13 @@ function attendBody(){
     const rows=['Αγέλη','Ομάδα','Κοινότητα'].map(sec=>{
       const all=D.ss.filter(s=>s.section===sec&&s.scout_year===YEAR), ses=all.filter(sesDone); const ids=new Set(ses.map(s=>s.id));
       const a=D.att.filter(x=>ids.has(x.session_id)), withM=ses.filter(s=>a.some(x=>x.session_id===s.id)).length, n=attRoster(sec);
-      const pr=ses.filter(s=>a.some(x=>x.session_id===s.id)).reduce((m,s)=>{const c=sesCount(s); return m+c.p+c.ev},0);
+      const pr=ses.filter(s=>a.some(x=>x.session_id===s.id)).reduce((m,s)=>{const c=SAB.sesCount(s); return m+c.p+c.ev},0);
       const pct=withM&&n?Math.round(100*pr/(n*withM)):null;
       return {sec,n:ses.length,next:all.length-ses.length,pct,withM,roster:n,miss:ses.length-withM};});
     $('atbody').innerHTML=`<div class="tiles">${rows.map(r=>`<div class="tile" style="cursor:default"><div class="k">${sdot(r.sec)}${esc(r.sec)}</div><div class="v">${r.pct===null?'—':r.pct+'%'}</div><div class="s">${r.roster} γραμμένοι · ${r.n} έγιναν${r.miss?' · <b>'+r.miss+' χωρίς καταχώρηση</b>':''}${r.next?' · '+r.next+' επόμενες':''}</div>${SAB.canStaffAtt(r.sec)?`<div class="s" data-sattile="${esc(r.sec)}"></div>`:''}</div>`).join('')}</div>
       <div class="sec"><h3>Συγκεντρώσεις που έγιναν — ${esc(YEAR)}</h3></div>
       <div class="card" style="overflow:auto"><table><thead><tr><th>Ημερομηνία</th><th>Τμήμα</th><th class="hide-s">Τίτλος</th><th>Παρόντες <span class="dim" style="font-weight:400">/ γραμμένοι</span></th><th>Ταμείο</th>${SATCOL?'<th>Βαθμοφόροι</th>':''}</tr></thead><tbody>${
-      D.ss.filter(s=>s.scout_year===YEAR&&sesDone(s)).sort((a,b)=>a.session_date<b.session_date?1:-1).map(s=>{const c=sesCount(s);
+      D.ss.filter(s=>s.scout_year===YEAR&&sesDone(s)).sort((a,b)=>a.session_date<b.session_date?1:-1).map(s=>{const c=SAB.sesCount(s);
       return `<tr><td>${fdate(s.session_date)}</td><td>${sdot(s.section)} ${esc(s.section||'')}</td><td class="hide-s dim">${esc(s.title||progTopic(s.section,s.session_date)||'—')}</td><td data-gsc="${s.id}">${c.marked?`<b>${c.p+c.ev}</b><span class="dim">/${c.n}</span>${SAB.gstPresent(s.id)?` <span class="dim" style="font-size:11.5px">+${pln(SAB.gstPresent(s.id),'νέος','νέοι')}</span>`:''}${c.ev||c.ab||c.un?`<div class="dim" style="font-size:11.5px">${[c.ev&&c.p+' '+t('σε συγκέντρωση')+' + '+c.ev+' '+t('σε δράση'),c.ab&&c.ab+' '+t('απόντες'),c.un&&c.un+' '+t('χωρίς σημείωση')].filter(Boolean).join(' · ')}</div>`:''}`:'<span style="color:var(--warn)">δεν καταχωρήθηκε</span>'}</td><td data-cash="${s.id}" class="dim">${SAB.cashRows(s.id).length?SAB.cashLabel(s.id):'—'}</td>${SATCOL?`<td data-sat="${s.id}" class="dim">${SAB.canStaffAtt(s.section)?'…':'—'}</td>`:''}</tr>`}).join('')
       ||'<tr><td colspan="6" class="dim" style="padding:22px;text-align:center">Δεν έγινε ακόμη καμία συγκέντρωση</td></tr>'}</tbody></table></div>`;
     const ids=D.ss.filter(s=>s.scout_year===YEAR&&sesDone(s)).map(s=>s.id);
@@ -33362,7 +33720,7 @@ function xmAttKid(){
     xmKids(xmSecs()).map(p=>{const sec=secOf(p);
       const ses=D.ss.filter(s=>s.section===sec&&s.scout_year===YEAR&&sesDone(s)).sort((a,b)=>a.session_date<b.session_date?-1:1);
       const map={}; D.att.filter(a=>a.person_id===p.id).forEach(a=>map[a.session_id]=a.status);
-      ses.forEach(s=>{ map[s.id]=attEff(s,p.id,map[s.id]); });    
+      ses.forEach(s=>{ map[s.id]=SAB.attEff(s,p.id,map[s.id]); });    
       const pr=ses.filter(s=>map[s.id]===P), ev=ses.filter(s=>map[s.id]===ATT_EV).length, ab=ses.filter(s=>map[s.id]===A).length, seen=pr[pr.length-1];
       return [p.registry_no,p.last_name,p.first_name,sec,(myOf(p)||{}).group_name||'',ses.length,pr.length,ev,ab,ses.length-pr.length-ev-ab,
         ses.length?Math.round(100*(pr.length+ev)/ses.length):'',seen?seen.session_date:'']}));
