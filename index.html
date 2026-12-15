@@ -2019,7 +2019,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-14 13:20'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-15 14:06'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -2810,7 +2810,7 @@ async function loadAll(){
     sb.from('certifications').select('person_id,sexoxarto_date,sexoxarto_expiry').limit(2000),
     sb.from('care_links').select('member_id').limit(0),
     pageAll('v_person_dob','person_id,dob',1000,50000,'person_id'),    
-    sb.from('events').select('id,title,event_date,end_date,type,section,scout_year,place,arxigos_id,eidos_spk,tmima_spk,arrive_time,depart_time,return_time,release_time,transport,march_days,sail_days,sea_other,partners,dd_holder_id,sfh_id,notes,fee,nights,tags,bold,hours,sat_slot,ext_id,print_off,hidden,owner_section,klimakio_id,source,signup_extended_to,signup_extended_announced,signup_closed_at,form_url,signup_opens,signup_closes,signup_note,signup_notify,signup_remind,invitees,gcal,prog_kind,stage,planned_reqs,est_count,info_url,fa_order,staff_order,parents_transport,no_folder').order('event_date').limit(3000),
+    sb.from('events').select('id,title,event_date,end_date,type,section,scout_year,place,arxigos_id,eidos_spk,tmima_spk,arrive_time,depart_time,return_time,release_time,transport,march_days,sail_days,sea_other,partners,dd_holder_id,sfh_id,notes,fee,nights,tags,bold,hours,sat_slot,ext_id,print_off,hidden,owner_section,klimakio_id,source,signup_extended_to,signup_extended_announced,signup_closed_at,form_url,signup_opens,signup_closes,signup_note,signup_notify,signup_remind,invitees,gcal,prog_kind,stage,planned_reqs,est_count,info_url,fa_order,staff_order,parents_transport,no_folder,whole_secs').order('event_date').limit(3000),    
     pageAll('participations','id,person_id,event_id,status,role,role2,days,is_staff,paid,channel,declared_at,declared_by,qf_entry,qf_form,corrected_at,as_ok_at',1000,50000,'id'),        
     sb.from('v_medical_presence').select('*').limit(2000),
     sb.from('emergency_contacts').select('*').limit(3000),
@@ -3951,7 +3951,6 @@ function routeAliasRaw(r){
                            : ['ledfile', {who:'who',prog:'prog'}[sub('training')]||'lvl'];
     case 'warrants':  return ['ledfile','war'];
     case 'reminders': return ['comms', sub('reminders')||'due'];
-    case 'formcat':   return ['comms','forms'];
     case 'health':    return ['dataqa','health'];
     case 'reads':     return ['dataqa','reads'];
     case 'exports':   return ['outputs','exp'];
@@ -20362,6 +20361,8 @@ async function fcOroiMount(rows){
       ${l.map(x=>`<div>${esc(x.title)} <span class="dim">(${esc(x.oroi)})</span> — <b>${t('θέλει νέα δημοσίευση ως')} ${x.ws?esc(fdate(x.ws)):'…'}</b></div>`).join('')}</div>`;
   }catch(e){}
 }
+KOMM.reg({ id:'formes-katalogos', module:dv('ΦΟΡΜ'),
+  othones:[{ id:'formcat', omada:null, titlos:()=>t('Κατάλογος φορμών Smartespot'), eikonidio:'book' }] });
 V.formcat=async()=>{
   $('view').innerHTML=skelRows(6,56);    
   const {data,error}=await sb.from('form_catalog').select('*').order('seq');
@@ -21231,7 +21232,8 @@ V.formes=()=>{
   $('view').innerHTML=`<div class="card pad"><div id="fkBar" style="position:sticky;top:0;z-index:5;background:var(--card);padding:6px 0 6px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
       <input autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" id="fkQ" aria-label="${esc(t('Αναζήτηση φόρμας'))}" placeholder="${esc(t('Αναζήτηση φόρμας'))}" value="${esc(FK_Q.q)}" style="flex:1 1 100%;min-width:0">
       <select id="fkSt" class="btn sm" aria-label="${esc(t('Κατάσταση'))}" style="flex:1 1 40%;min-width:0"><option value="all">${esc(t('Όλες οι καταστάσεις'))}</option>${opt(FK_STATUS(),FK_Q.st)}</select>
-      <select id="fkKind" class="btn sm" aria-label="${esc(t('Είδος'))}" style="flex:1 1 40%;min-width:0"><option value="all">${esc(t('Όλα τα είδη'))}</option>${opt(FK_KIND(),FK_Q.kind)}</select></div>
+      <select id="fkKind" class="btn sm" aria-label="${esc(t('Είδος'))}" style="flex:1 1 40%;min-width:0"><option value="all">${esc(t('Όλα τα είδη'))}</option>${opt(FK_KIND(),FK_Q.kind)}</select>
+      ${fkAdmin()?`<button class="btn gh sm" type="button" id="fkCat" title="${esc(t('Οι φόρμες του Smartespot: σύνδεσμοι, σε ποιους, πότε ανοίγουν'))}">${esc(t('Κατάλογος Smartespot'))}</button>`:''}</div>
     <div id="fkList">${body()}</div></div>`;
   const re=()=>{ const l=$('fkList'); if(l){ l.innerHTML=body(); bind(); } };
   const reAlles=()=>{ const g=show().filter(f=>fkOmada(f)==='alles'), a=allesShow(g), r=$('fkAllesRows'), n=$('fkAllesN');
@@ -21243,6 +21245,7 @@ V.formes=()=>{
   const q=$('fkQ'); if(q)q.oninput=()=>{ FK_Q.q=q.value; re(); };
   const s=$('fkSt'); if(s)s.onchange=()=>{ FK_Q.st=s.value; re(); };
   const k=$('fkKind'); if(k)k.onchange=()=>{ FK_Q.kind=k.value; re(); };
+  const cat=$('fkCat'); if(cat)cat.onclick=()=>route('formcat');    
   bind();
 };
 function fkStisimoHTML(f){
@@ -24655,6 +24658,7 @@ function efdMed(m){
 }
 const efdWhy=er=>{ const m=String((er&&er.message)||''); return /Ν\.91/.test(m)?'n91':/εμβέλει/.test(m)?'scope':/αρχηγός/.test(m)?'lead':'other' };
 async function efdMedMany(ids,purpose,onStep,eid){
+  if(typeof edpNote==='function')edpNote({k:'med',ids:ids.slice(),purpose,eid});
   const out={}, bad=[]; let no=0, i=0;
   const deny=(id,er)=>{ no++; bad.push({id,why:efdWhy(er)}) };
   const stub=eid&&!isAdminUI()?ids.filter(id=>{const p=(D.bh||[]).find(b=>b.id===id); return p&&p._stub&&isLed(p)}):[];
@@ -24791,6 +24795,7 @@ const EFD_COOK=[dv('Μάγειρας'),dv('Υπεύθυνος Τροφοδοσί
 const efdMyDuty=(parts,L)=>{ const me=ME&&ME.person_id; const x=me&&parts.find(y=>y.p&&y.p.id===me); return !!x&&(L.includes(x.pa.role)||L.includes(x.pa.role2)) };
 const efdCookOnly=(e,parts)=>!!(ME&&ME.person_id)&&!isAdminUI()&&ME.person_id!==e.arxigos_id&&efdMyDuty(parts,EFD_COOK)&&!efdMyDuty(parts,[EFD_FA]);
 async function efdDietMany(e,list,purpose){
+  if(typeof edpNote==='function')edpNote({k:'diet',e,list,purpose});
   const out={}, bad=[]; let no=0;
   const [kr,fr]=await Promise.all([sb.rpc('kartela_diatrofika_drasis',{p_event:e.id,p_purpose:purpose}),sb.rpc('form_diatrofika_drasis',{p_event:e.id,p_purpose:purpose})]);
   const has=v=>v!=null&&v!==false&&v!=='', covered={};
@@ -24904,7 +24909,7 @@ function efDocs(e,parts){
   const allDef=efdSigAll(e);
   const b=(id,tt,d)=>`<div style="display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">
       <div style="flex:1;min-width:0"><b style="font-size:13.5px">${tt}</b><div class="dim" style="font-size:12px;margin-top:2px">${d}</div></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm p" id="${id}D">${ic('down',14)} ${t('Λήψη PDF')}</button><button class="btn sm gh" id="${id}">${t('Εκτύπωση')}</button></div></div>`;
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm p" id="${id}D">${ic('down',14)} ${t('Λήψη PDF')}</button><button class="btn sm gh" id="${id}">${t('Εκτύπωση')}</button><button class="btn sm gh" id="${id}R" style="display:none">${t('Ξαναφτιάξε')}</button></div></div>`;
   if(efdCookOnly(e,parts))return `<div class="card pad"><div class="dim" style="font-size:12.5px;line-height:1.5">${t('Βλέπεις μόνο τα διατροφικά των συμμετεχόντων, για την κουζίνα· δεν αποθηκεύεται τίποτα.')}</div>
     ${b('efdKit',t('Κουζίνα'),t('Μόνο διατροφή — η κουζίνα δεν βλέπει ιατρικά.'))}</div>`;
   return `<div class="card pad">
@@ -24939,19 +24944,21 @@ function efDocsWire(e,parts){
   const on=(id,fn)=>{const x=$(id); if(x)x.onclick=()=>fn(x)};
   on('efdSign',x=>efdSign(e,parts,((document.querySelector('input[name="efdMode"]:checked')||{}).value)==='all'?'all':'decl',x));
   efdUnmFill(e,'efdUnm');
-  on('efdAll',()=>efdAll(e,parts));
   on('efdAllD',x=>efdAllPdf(e,parts,x));
   on('efdAttD',x=>efdAttendPdf(e,parts,x));    
-  on('efdAtt',x=>efdAttendPdf(e,parts,x));
-  on('efdLead',x=>efdLeaders(e,parts,x));
-  on('efdKit',x=>efdKitchen(e,parts,x));
-  on('efdFa',x=>efdFirstAid(e,parts,x));
   on('efdLeadD',x=>efdLeadersPdf(e,parts,x));
   on('efdKitD',x=>efdKitchenPdf(e,parts,x));
+  const pr=(id,fn,force)=>on(id,x=>{ EDP_RUN.mode='open'; EDP_RUN.force=!!force; fn(e,parts,x); });
+  pr('efdAll',efdAllPdf); pr('efdAllR',efdAllPdf,true);
+  pr('efdAtt',efdAttendPdf); pr('efdAttR',efdAttendPdf,true);
+  pr('efdLead',efdLeadersPdf); pr('efdLeadR',efdLeadersPdf,true);
+  pr('efdTeam',efdTeamPdf); pr('efdTeamR',efdTeamPdf,true);
+  pr('efdStaff',efdStaffPdf); pr('efdStaffR',efdStaffPdf,true);    
+  pr('efdKit',efdKitchenPdf); pr('efdKitR',efdKitchenPdf,true);
+  pr('efdFa',efdFirstAidPdf); pr('efdFaR',efdFirstAidPdf,true);
   on('efdXlsD',x=>efdListsXlsx(e,parts,x));    
   on('efdStaffD',x=>efdStaffPdf(e,parts,x));    
   on('efdTeamD',x=>efdTeamPdf(e,parts,x));    
-  on('efdTeam',x=>efdTeamPdf(e,parts,x));
   on('efdFaD',x=>efdFirstAidPdf(e,parts,x));
   on('efdStd',x=>efdStdFill(e,parts,x));
   efdsWire(e);    
@@ -25058,6 +25065,11 @@ function edpSegs(s,bold){ s=String(s==null?'':s); const out=[]; let i=0;
   if(i<s.length)out.push({s:s.slice(i),b:bold}); return out.length?out:[{s:'',b:bold}]; }
 const edpHasPh=s=>edpSegs(s,false).some(g=>g.b);
 const edpCell=c=>c==null?{s:''}:typeof c==='object'?c:{s:String(c)};
+function edpWrapWith(tw){ return (s,f,z,max)=>{ const out=[]; String(s==null?'':s).split('\n').forEach(par=>{ let ln='';
+    par.split(/\s+/).filter(Boolean).forEach(w=>{ const c=ln?ln+' '+w:w;
+      if(tw(c,f,z)>max&&ln){ out.push(ln); ln=w; } else ln=c;
+      while(tw(ln,f,z)>max&&ln.length>1){ let k=ln.length-1; while(k>1&&tw(ln.slice(0,k),f,z)>max)k--; out.push(ln.slice(0,k)); ln=ln.slice(k); } });
+    out.push(ln); }); return out; }; }
 async function efdPdf(e,name,docTitle,sections,landscape){
   const [L,fk]=await Promise.all([pdfWriteLib(),espFontkit()]);
   const {PDFDocument,rgb}=L, doc=await PDFDocument.create(); doc.registerFontkit(fk);
@@ -25068,11 +25080,7 @@ async function efdPdf(e,name,docTitle,sections,landscape){
   doc.setTitle(name); doc.setCreator('e76'); doc.setProducer('e76');
   const P=EDP, PW=landscape?841.89:595.28, PH=landscape?595.28:841.89, W=PW-P.ML-P.MR, PDFRGB=rgb, K=rgb(0,0,0), ZB=rgb(0.922,0.922,0.922);
   const tw=(s,f,z)=>f.widthOfTextAtSize(s,z);
-  const wrap=(s,f,z,max)=>{ const out=[]; String(s==null?'':s).split('\n').forEach(par=>{ let ln='';
-    par.split(/\s+/).filter(Boolean).forEach(w=>{ const c=ln?ln+' '+w:w;
-      if(tw(c,f,z)>max&&ln){ out.push(ln); ln=w; } else ln=c;
-      while(tw(ln,f,z)>max&&ln.length>1){ let k=ln.length-1; while(k>1&&tw(ln.slice(0,k),f,z)>max)k--; out.push(ln.slice(0,k)); ln=ln.slice(k); } });
-    out.push(ln); }); return out; };
+  const wrap=edpWrapWith(tw);
   const sub=[efdTitle(e),efdDays(e),e.place].filter(Boolean).join(' · ');
   let pg=null, y=0;
   const head=()=>{ pg=doc.addPage([PW,PH]); let top=PH-P.MT;
@@ -25116,15 +25124,38 @@ async function efdPdf(e,name,docTitle,sections,landscape){
   if(!pg)head();
   const pages=doc.getPages();
   pages.forEach((p,j)=>{ const s=t('Σελίδα')+' '+(j+1)+' '+t('από')+' '+pages.length; p.drawText(s,{x:PW/2-tw(s,R,9)/2,y:22,size:9,font:R,color:K}); });
-  espSave(await doc.save(),name+'.pdf');
+  await edpOut(await doc.save(),name+'.pdf');    
 }
 const edpName=(e,what)=>efdCaps(efdTitle(e))+' - '+what;
 const edpNoTxt=n=>efdNoLine(n);
 const edpWho=x=>({s:[x.p.last_name,x.p.first_name].filter(Boolean).join(' '),b:true});
 const edpFrame=()=>new Promise(r=>{ try{ requestAnimationFrame(()=>setTimeout(r,0)); }catch(x){ setTimeout(r,0); } });
-async function edpRun(btn,fn,msg){ const lbl=btn?btn.innerHTML:''; let ok=false;
+const EDP_TTL=5*60*1000, EDP_MEM={}, EDP_RUN={mode:'save',force:false,cur:null};
+const edpSig=parts=>{ let h=5381; const s=JSON.stringify((parts||[]).map(x=>[x.p&&x.p.id,x.p&&x.p.updated_at,x.pa])); for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0; return s.length+':'+h; };
+const edpKey=(e,doc,parts)=>e.id+'|'+doc+'|'+edpSig(parts);
+function edpForget(){ Object.keys(EDP_MEM).forEach(k=>delete EDP_MEM[k]); }
+function edpGet(k){ const h=EDP_MEM[k]; if(!h)return null; if(Date.now()-h.t>EDP_TTL){ delete EDP_MEM[k]; return null; } return h; }
+function edpPut(k,o){ const ev=k.split('|')[0]; Object.keys(EDP_MEM).forEach(x=>{ if(x.split('|')[0]!==ev)delete EDP_MEM[x]; }); EDP_MEM[k]={bytes:o.bytes,name:o.name,t:Date.now(),tr:o.tr||null}; }
+try{ addEventListener('hashchange',edpForget); addEventListener('pagehide',edpForget); }catch(_){}
+function edpNote(c){ try{ const x=EDP_RUN.cur; if(x)(x.tr=x.tr||[]).push(c); }catch(_){} }
+async function edpRetrace(c){ const cur=EDP_RUN.cur; EDP_RUN.cur=null; try{ return await (c.k==='diet'?efdDietMany(c.e,c.list,c.purpose):efdMedMany(c.ids,c.purpose,null,c.eid)); } finally{ EDP_RUN.cur=cur; } }
+function edpDeliver(bytes,name,c){
+  if(c&&c.mode==='open'&&c.win&&!c.win.closed){ try{ const u=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})); c.win.location.href=u; setTimeout(()=>URL.revokeObjectURL(u),10*60*1000); return true; }catch(_){} }
+  espSave(bytes,name); return false; }
+async function edpOut(bytes,name){ const c=EDP_RUN.cur; if(c)c.out={bytes,name}; edpDeliver(bytes,name,c); }
+async function edpRun(btn,fn,msg,key){ const lbl=btn?btn.innerHTML:''; let ok=false;
+  const ctx={mode:EDP_RUN.mode,win:null,out:null}, force=EDP_RUN.force; EDP_RUN.mode='save'; EDP_RUN.force=false;
+  if(ctx.mode==='open'){ try{ ctx.win=window.open('','_blank'); }catch(_){}
+    if(ctx.win){ try{ ctx.win.document.write('<!doctype html><meta charset="utf-8"><title>'+t('Ετοιμάζεται…')+'</title><body style="font:14px system-ui;padding:20px">'+t('Ετοιμάζεται…')+'</body>'); }catch(_){} }
+    else{ ctx.mode='save'; toast(t('Ο φυλλομετρητής μπλόκαρε την καρτέλα — κατεβαίνει το PDF')); } }
   if(btn){ btn.disabled=true; btn.setAttribute('aria-busy','true'); btn.textContent=t('Ετοιμάζεται…'); }
-  try{ if(btn)await edpFrame(); await fn(); ok=true; toast(msg||t('Κατέβηκε το PDF')); }catch(err){ console.warn('edp',err); toast(t('Δεν βγήκε το PDF:')+' '+((err&&err.message)||err)); }
+  try{ if(btn)await edpFrame();
+    let hit=key&&!force&&edpGet(key);
+    if(hit&&hit.tr&&hit.tr.length){ let ok2=true; for(const c of hit.tr){ try{ const r=await edpRetrace(c); if(r&&r.no)ok2=false; }catch(_){ ok2=false } if(!ok2)break; } if(!ok2)hit=null; }
+    if(hit){ edpDeliver(hit.bytes,hit.name,ctx); ok=true; toast(t('Από τη μνήμη')+' ('+Math.max(1,Math.round((Date.now()-hit.t)/60000))+' '+t('λ.')+') — '+t('πάτα «Ξαναφτιάξε» αν άλλαξε κάτι')); }
+    else{ EDP_RUN.cur=ctx; try{ await fn(); } finally{ EDP_RUN.cur=null; } if(key&&ctx.out)edpPut(key,Object.assign({tr:ctx.tr||null},ctx.out)); ok=true; toast(msg||(ctx.mode==='open'?t('Άνοιξε το PDF σε νέα καρτέλα'):t('Κατέβηκε το PDF'))); }
+    if(key&&btn){ try{ const base=String(btn.id||'').replace(/[DR]$/,''), r=document.getElementById(base+'R'); if(r)r.style.display=''; }catch(_){} }
+  }catch(err){ console.warn('edp',err); toast(t('Δεν βγήκε το PDF:')+' '+((err&&err.message)||err)); if(ctx.win){ try{ ctx.win.close() }catch(_){} } }
   finally{ if(btn){ btn.removeAttribute('aria-busy');
     if(ok){ btn.textContent='✓ '+t('Έτοιμο'); setTimeout(()=>{ btn.disabled=false; btn.innerHTML=lbl; },1600); } else { btn.disabled=false; btn.innerHTML=lbl; } } } }
 
@@ -25139,23 +25170,46 @@ function efdAllSheets(e,d){
 function efdAllPdf(e,parts,btn){ return edpRun(btn,async()=>{
   const d=efdAllData(e,parts); if(!d.rows.length&&!d.staff.length)throw new Error(t('Κανένας δηλωμένος ακόμα'));
   await efdPdf(e,edpName(e,t('Όλοι')),t('Όλοι — επικοινωνία και συμμετοχή'),efdAllSheets(e,d),true);
-}); }
+},null,edpKey(e,'all',parts)); }
 const efdAttCols=()=>{ const h=[{h:t('Α/Α'),w:6,c:1},{h:t('Όνομα'),w:22},{h:t('Ήρθε'),w:6,c:1},{h:t('Σημείωση'),w:16}]; return h.concat([{h:'',w:2,gap:1}],h.map(c=>Object.assign({},c))); };    
-function efdAttRows(items){
-  const half=Math.ceil(items.length/2), rows=[], cell=(x,n)=>x?[String(n),{s:x.name,b:true},{s:'',box:1},x.note]:['','','',''];
-  for(let i=0;i<half;i++)rows.push(cell(items[i],i+1).concat([''],cell(items[i+half],i+half+1)));
+function efdAttRows(items,off){
+  off=off||0; const half=Math.ceil(items.length/2), rows=[], cell=(x,n)=>x?[String(n),{s:x.name,b:true},{s:'',box:1},x.note]:['','','',''];
+  for(let i=0;i<half;i++)rows.push(cell(items[i],off+i+1).concat([''],cell(items[i+half],off+i+half+1)));
   return rows; }
-function efdAttendSheets(e,d){
-  const nm=x=>[x.p.last_name,x.p.first_name].filter(Boolean).join(' '), nt=pt=>pt.full?'':pt.s;
+const EFD_ATT_ROW=EDP.LH+2*EDP.PAD, EFD_ATT_PAGE=33*EFD_ATT_ROW, EFD_ATT_HEAD=3*EFD_ATT_ROW;
+function efdAttPaged(list,h,intro,st,meas){
+  const out=[], hOf=x=>Math.max(1,meas?meas(x)||1:1)*EDP.LH+2*EDP.PAD, EPS=1e-6; let off=0, first=true;
+  const rowsH=(L,k)=>{ const half=Math.ceil(k/2); let z=0; for(let i=0;i<half;i++)z+=Math.max(hOf(L[i]),i+half<k?hOf(L[i+half]):0); return z; };
+  while(list.length||first){
+    let np=false; if(st.avail<EFD_ATT_HEAD+3*EFD_ATT_ROW&&(out.length||st.used)){ st.avail=EFD_ATT_PAGE; np=true; }
+    const room=st.avail-EFD_ATT_HEAD; let k=Math.min(list.length,2*Math.floor(room/EFD_ATT_ROW+EPS));
+    while(k>2&&rowsH(list,k)>room+EPS)k--;
+    k=Math.max(k,Math.min(2,list.length)); const used=rowsH(list,k);
+    const take=list.slice(0,k); list=list.slice(k);
+    const sec={h:first?h:h+' '+t('(συνέχεια)'),line:0.7,cols:efdAttCols(),rows:efdAttRows(take,off)};
+    if(intro&&first)sec.intro=intro; if(np)sec.newPage=true;
+    out.push(sec); off+=take.length; st.used=1;
+    st.avail=list.length?0:st.avail-used-EFD_ATT_HEAD-(intro&&first?EFD_ATT_ROW:0);
+    first=false; }
+  return out; }
+async function efdAttMeasure(){
+  try{ const [L,fk]=await Promise.all([pdfWriteLib(),espFontkit()]); const doc=await L.PDFDocument.create(); doc.registerFontkit(fk);
+    const [fr,fb]=await Promise.all([espBytes('carlito-regular.ttf'),espBytes('carlito-bold.ttf')]);
+    const R=await doc.embedFont(fr,{subset:true}), B=await doc.embedFont(fb,{subset:true});
+    const wrap=edpWrapWith((s,f,z)=>f.widthOfTextAtSize(s,z)), cols=efdAttCols(), W=595.28-EDP.ML-EDP.MR, tot=cols.reduce((a,c)=>a+c.w,0), mx=i=>W*cols[i].w/tot-2*EDP.PAD;
+    return x=>Math.max(1,wrap(x.name,B,EDP.Z,mx(1)).length,wrap(x.note||'',edpHasPh(x.note)?B:R,EDP.Z,mx(3)).length);
+  }catch(_){ return null; } }
+function efdAttendSheets(e,d,meas){
+  const nm=x=>[x.p.last_name,x.p.first_name].filter(Boolean).join(' '), nt=pt=>pt.full?'':pt.s, st={avail:EFD_ATT_PAGE,used:0};
   const S=[];
-  if(d.staff.length)S.push({h:t('Επιτελείο'),line:0.7,cols:efdAttCols(),rows:efdAttRows(d.staff.map(x=>({name:nm(x),note:nt(efdPartTxt(e,x.pa))})))});
-  S.push({h:t('Μέλη'),line:0.7,intro:pln(d.rows.length,t('συμμετέχων'),t('συμμετέχοντες'))+' · '+t('Ήρθε: σημάδι στο κουτάκι· Σημείωση: ό,τι δηλώθηκε για όσους δεν είναι Full.'),
-    cols:efdAttCols(),rows:efdAttRows(d.rows.map(r=>({name:nm(r.x),note:nt(r.part)})))});
+  if(d.staff.length)S.push(...efdAttPaged(d.staff.map(x=>({name:nm(x),note:nt(efdPartTxt(e,x.pa))})),t('Επιτελείο'),'',st,meas));
+  S.push(...efdAttPaged(d.rows.map(r=>({name:nm(r.x),note:nt(r.part)})),t('Μέλη'),pln(d.rows.length,t('συμμετέχων'),t('συμμετέχοντες'))+' · '+t('Ήρθε: σημάδι στο κουτάκι· Σημείωση: ό,τι δηλώθηκε για όσους δεν είναι Full.'),st,meas));
   return S; }
 function efdAttendPdf(e,parts,btn){ return edpRun(btn,async()=>{
   const d=efdAllData(e,parts); if(!d.rows.length&&!d.staff.length)throw new Error(t('Κανένας δηλωμένος ακόμα'));
-  await efdPdf(e,edpName(e,t('Παρουσιολόγιο')),t('Παρουσιολόγιο'),efdAttendSheets(e,d),false);
-}); }
+  const meas=await efdAttMeasure();
+  await efdPdf(e,edpName(e,t('Παρουσιολόγιο')),t('Παρουσιολόγιο'),efdAttendSheets(e,d,meas),false);
+},null,edpKey(e,'att',parts)); }
 const efdSecOrder=()=>[dv('Μικρή Αγέλη'),dv('Αγέλη'),dv('Ομάδα'),dv('Κοινότητα'),dv('Δίκτυο')];
 function efdLeadRows(e,list,med){
   return list.map((x,i)=>{ const md=med[x.p.id]||{}, m=efdMed(med[x.p.id]);
@@ -25193,7 +25247,7 @@ function efdLeadersPdf(e,parts,btn){ return edpRun(btn,async()=>{
   const S=efdLeadSheets(e,r.list.filter(x=>!isH(x)),r.list.filter(isH),efdLeds(parts),r.med);
   if(r.no&&S.length)S[S.length-1].after=edpNoTxt(r.bad||r.no);
   await efdPdf(e,edpName(e,t('Για βαθμοφόρους')),t('Για τους βαθμοφόρους'),S,true);
-}); }
+},null,edpKey(e,'lead',parts)); }
 function efdWatch(m){
   if(!m)return '';
   const L=[], add=(on,lbl,txt)=>{ if(on)L.push(lbl+(txt?': '+txt:'')); };
@@ -25239,7 +25293,7 @@ function efdTeamPdf(e,parts,btn){ return edpRun(btn,async()=>{
   const S=efdTeamSheets(e,r.list.filter(x=>!(typeof efHelper==='function'&&efHelper(x))),r.med);
   if(r.no&&S.length)S[S.length-1].after=edpNoTxt(r.bad||r.no);
   await efdPdf(e,edpName(e,t('Α4 υπευθύνων ομάδας')),t('Α4 ανά υπεύθυνο εξάδας / ενωμοτίας / ομίλου'),S,false);
-}); }
+},null,edpKey(e,'team',parts)); }
 function efdStaffSheet(e,helpers,leds,med){
   const hs=helpers.slice().sort((a,b)=>sortByName(a.p,b.p)), all=hs.concat(leds);
   if(!all.length)return [];
@@ -25254,7 +25308,7 @@ function efdStaffPdf(e,parts,btn){ return edpRun(btn,async()=>{
   const r=await efdMedMany(ids,dv('φάκελος δράσης · λίστα επιτελείου'),(i,n)=>{ if(btn)btn.textContent=t('Ιατρικά')+' '+i+'/'+n+'…'; },e.id);
   const S=efdStaffSheet(e,helpers,leds,r.med); if(r.no&&S.length)S[0].after=edpNoTxt(r.bad||r.no);
   await efdPdf(e,edpName(e,t('Επιτελείο')),t('Επιτελείο της δράσης'),S,true);
-}); }
+},null,edpKey(e,'staff',parts)); }
 function efdKitchenSheets(e,list,med,k,l,noTxt){
   const rows=list.map(x=>({x,d:efdMed(med[x.p.id]).diet})).sort((a,b)=>sortByName(a.x.p,b.x.p));
   const main=rows.map(y=>({x:y.x,d:y.d.filter(s=>!/^Τρώει/.test(s))})).filter(y=>y.d.length);
@@ -25276,7 +25330,7 @@ function efdKitchenSheets(e,list,med,k,l,noTxt){
 function efdKitchenPdf(e,parts,btn){ return edpRun(btn,async()=>{
   const r=await efdPrep(e,parts,'all',dv('φάκελος δράσης · κουζίνα'),btn); if(!r)return;
   await efdPdf(e,edpName(e,t('Κουζίνα')),t('Κουζίνα — διατροφή'),efdKitchenSheets(e,r.list,r.med,efdKids(parts).length,efdLeds(parts).length,edpNoTxt(r.bad||r.no)),false);
-}); }
+},null,edpKey(e,'kit',parts)); }
 function efdFirstAidSheets(e,list,med){
   const L=list.slice().sort((a,b)=>sortByName(a.p,b.p)), M=x=>med[x.p.id]||{}, sub=x=>isLed(x.p)?t('(βαθμοφόρος)'):'';
   const tet=m=>m.tetanus===false?t('ΟΧΙ'):m.tetanus===true?t('Ναι'):'—';
@@ -25294,7 +25348,7 @@ function efdFirstAidPdf(e,parts,btn){ return edpRun(btn,async()=>{
   const r=await efdPrep(e,parts,'all',dv('φάκελος δράσης · του πρώτου βοηθού'),btn); if(!r)return;
   const S=efdFirstAidSheets(e,r.list,r.med); S[S.length-1].after=edpNoTxt(r.bad||r.no);
   await efdPdf(e,edpName(e,t('Του πρώτου βοηθού')),t('Του πρώτου βοηθού — ιατρικά'),S,false);
-}); }
+},null,edpKey(e,'fa',parts)); }
 const efdYN=v=>v?t('Ναι'):t('Όχι');
 function efdListTables(e,g,med){
   const M=x=>med[x.p.id]||{}, hs=(g.helpers||[]).slice().sort((a,b)=>sortByName(a.p,b.p)), ls=(g.leds||[]).slice().sort(dlStaffCmp(e)), staff=hs.concat(ls);
@@ -35231,7 +35285,6 @@ V.comms=()=>tabView('comms',[
   {k:'held', t:'Περιμένουν',      i:'lock',  fn:EPIK.remHeldBody,  d:'κρατημένες — φεύγουν μόλις μπει λογαριασμός'},
   {k:'sent', t:'Τι έφυγε',        i:'mail',  fn:EPIK.remSentBody,  d:'το ιστορικό, με παραλήπτη και κατάσταση'},
   {k:'rules',t:'Κανόνες',         i:'cog',   fn:EPIK.remRulesBody, d:'πότε φεύγει το καθένα και τι λέει'},
-  {k:'forms',t:'Φόρμες',          i:'book',  fn:()=>formcatBody(), d:'οι ζωντανές φόρμες του Smartespot'},
   {k:'ann',  t:t('Ανακοινώσεις'),  i:'mail',  fn:EPIK.annEdBody, d:t('γράψε, ενέκρινε, δες πόσοι τις άνοιξαν')},
   {k:'push', t:t('Στο κινητό'),     i:'mail',  fn:EPIK.pushAnnBody, d:t('ανακοίνωση με ειδοποίηση στο κινητό — μόνο ο Α.Σ.'), nav:'progfix'},
   ...(ME.role==='admin'?[{k:'eyx', t:t('Ευχές'), i:'mail', fn:EPIK.eyxBody, d:t('γενέθλια, Χριστούγεννα, Πρωτοχρονιά — αυτόματα με email')}]:[])]);
@@ -35394,7 +35447,7 @@ V.vpapers=()=>{ const a=routeAlias('vpapers'); SUBTAB[a[0]]=a[1]; V[a[0]]() };
 V.training=()=>{ const a=routeAlias('training'); SUBTAB[a[0]]=a[1]; V[a[0]]() };   
 V.warrants=()=>{ const a=routeAlias('warrants'); SUBTAB[a[0]]=a[1]; V[a[0]]() };   
 V.reminders=()=>{ const a=routeAlias('reminders'); SUBTAB[a[0]]=a[1]; V[a[0]]() };   
-V.formcat=()=>{ const a=routeAlias('formcat'); SUBTAB[a[0]]=a[1]; V[a[0]]() };   
+V.formcat=()=>{ if(typeof isAdminUI==='function'&&!isAdminUI()){ $('view').innerHTML='<div class="uc"><h3>'+esc(t('Μόνο για τον Αρχηγό Συστήματος'))+'</h3></div>'; return; } const p=formcatBody(); if(p&&p.catch)p.catch(e=>console.warn('formcat:',e&&e.message)); return p; };    
 V.health=()=>{ const a=routeAlias('health'); SUBTAB[a[0]]=a[1]; V[a[0]]() };   
 V.reads=()=>{ const a=routeAlias('reads'); SUBTAB[a[0]]=a[1]; V[a[0]]() };   
 V.exports=()=>{ const a=routeAlias('exports'); SUBTAB[a[0]]=a[1]; V[a[0]]() };   
