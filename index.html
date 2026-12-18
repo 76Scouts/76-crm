@@ -2019,7 +2019,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-18 19:56'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-18 23:37'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -5636,12 +5636,16 @@ async function vxUpGo(box,p,vid,kind,after){
     const {data:res,error:ae}=await sb.rpc('vehicle_paper_assign',{p_inbox:ib.id,p_vehicle:vid,p_expires:exp});
     if(ae||(res&&res.error)){ go.disabled=false; return m(t('Ανέβηκε, αλλά δεν επιβεβαιώθηκε')+': '+((res&&res.error)||ae.message)+' — '+t('θα το βρεις στα «Χαρτιά οχημάτων».')) }
     if(iss)await sb.rpc('vehicle_paper_set_issued',{p_inbox:ib.id,p_issued:iss});
-    const [a,b]=await Promise.all([sb.from('vehicle_papers').select('*').eq('vehicle_id',vid),sb.from('vehicle_insurance').select('*').eq('vehicle_id',vid)]);
-    if(!a.error)D.vp=(D.vp||[]).filter(y=>y.vehicle_id!==vid).concat(a.data||[]);
-    if(!b.error)D.vi=(D.vi||[]).filter(y=>y.vehicle_id!==vid).concat(b.data||[]);
-    saveCache(); toast(t('Καταχωρήθηκε — μετράει αμέσως.'));
+    await vxRefresh(vid); toast(t('Καταχωρήθηκε — μετράει αμέσως.'));
   } else { saveCache(); toast(t('Ανέβηκε — περιμένει έλεγχο από τον Α.Σ.')); }
   after&&after();
+}
+async function vxRefresh(vid){
+  if(!vid)return;
+  const [a,b]=await Promise.all([sb.from('vehicle_papers').select('*').eq('vehicle_id',vid),sb.from('vehicle_insurance').select('*').eq('vehicle_id',vid)]);
+  if(!a.error)D.vp=(D.vp||[]).filter(y=>y.vehicle_id!==vid).concat(a.data||[]);
+  if(!b.error)D.vi=(D.vi||[]).filter(y=>y.vehicle_id!==vid).concat(b.data||[]);
+  saveCache();
 }
 function wireVxUp(p,after){
   document.querySelectorAll('.vxup').forEach(b=>b.onclick=()=>{ const vid=b.dataset.v, kind=b.dataset.k;
@@ -10614,7 +10618,7 @@ function pdfAssign(file, reqs, preCode, kids, preKid){
     const opt=sel=>`<option value="">—</option>`+reqs.map(r=>
       `<option value="${esc(r.code)}"${sel===r.code?' selected':''}>${esc(r.label)}</option>`).join('');
     const kopt=sel=>`<option value="">— ποιανού; —</option>`+KIDS.map(k=>
-      `<option value="${esc(k.id)}"${sel===k.id?' selected':''}>${esc(pn(k))}</option>`).join('');
+      `<option value="${esc(k.id)}"${sel===k.id?' selected':''}>${esc(nm(k))}</option>`).join('');    
 
     pdfThumbs(file,(i,url,cv)=>{
       thumbs[i]=cv;
@@ -17340,7 +17344,7 @@ function mePieces(){
     const up=await sb.storage.from('e76').upload(path,f,{upsert:false});
     if(up.error){vca.disabled=false;return vcm('Το αρχείο δεν ανέβηκε: '+upMsg(up.error))}
     const {data:dd,error:de}=await sb.from('documents').insert({person_id:p.id,kind,
-      title:kind,path,mime:f.type,size_bytes:f.size,expires_on:exp||null}).select().single();
+      title:kind,path,mime:f.type,size_bytes:f.size,issued_on:$('vcI').value||null,expires_on:exp||null}).select().single();
     if(de){vca.disabled=false;return vcm('Σφάλμα εγγράφου: '+de.message)}
     const {data:ib,error}=await sb.from('vehicle_paper_inbox').insert({document_id:dd.id,
       person_id:p.id, kind, vehicle_id:vid||null, ocr_expires:exp||null}).select().single();
@@ -19245,7 +19249,7 @@ V.vpapers=()=>{
                 ${x.ocr_plate?` · OCR: <b style="color:var(--ink)">${esc(x.ocr_plate)}</b>`:''}</div></span>
             <span style="display:flex;flex-direction:column;gap:2px">
               <label class="dim" style="font-size:10px;text-transform:uppercase;letter-spacing:.03em">Ημ. έκδοσης</label>
-              <input type="date" class="vpiss" data-id="${x.id}" value="${esc(h.issued_on||'')}"></span>
+              <input type="date" class="vpiss" data-id="${x.id}" value="${esc(h.issued_on||(f&&f.issued_on)||'')}"></span>
             <span style="display:flex;flex-direction:column;gap:2px">
               <label class="dim" style="font-size:10px;text-transform:uppercase;letter-spacing:.03em">Ημ. λήξης${x.ocr_expires?' · OCR':''}</label>
               <input type="date" class="vpdate" data-id="${x.id}"
@@ -19442,7 +19446,7 @@ V.vpapers=()=>{
     toast('Μπήκε στο '+((data&&data.plate)||'όχημα'));
     if(sel.value==='NEW'){ await loadAll(); }
     else { D.vpi=(D.vpi||[]).map(y=>y.id===id
-             ?Object.assign({},y,{resolved_at:'now',vehicle_id:sel.value}):y); saveCache(); }
+             ?Object.assign({},y,{resolved_at:'now',vehicle_id:sel.value}):y); await vxRefresh(sel.value); }
     stay();
   });
 };
