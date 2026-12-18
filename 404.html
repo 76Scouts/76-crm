@@ -2019,7 +2019,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-16 13:53'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-18 18:28'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -4597,7 +4597,6 @@ KOMM.reg({
     {k:'matrix', othoni:'access', seira:40, titlos:'Πίνακας',      eikonidio:'lock',   fn:()=>matrixBody(), perigrafi:'ποιος διαβάζει και ποιος γράφει τι — από τις πολιτικές της βάσης', nav:'matrix'},
     {k:'viewas', othoni:'access', seira:50, titlos:'Δες ως',       eikonidio:'users',  fn:()=>viewasBody(), perigrafi:'άνοιξε την εφαρμογή όπως τη βλέπει άλλος — από τη βάση', nav:'viewas'},
     {k:'deny', othoni:'access', seira:60, titlos:'Αρνήσεις', eikonidio:'lock', fn:()=>denialsBody(), perigrafi:'τι αρνήθηκε το e76 και σε ποιον', fainetai:()=>!!(PA&&PA.k==='dev')},
-    {k:'hk', othoni:'progKA', seira:10, titlos:'Η.Κ.Α.Δ.Ε.', eikonidio:'book', fn:PRO.hkadeBody, perigrafi:'το ημερολόγιο του Ανιχνευτή'}       
   ],
   arxiki:[
     {seira:30, mount:()=>FORM.flHomeMount()}
@@ -5223,7 +5222,8 @@ let PF_SCH=false;
 const isPar=p=>(p.kind||'')==='Γονέας';
 const isLed=p=>!isPar(p)&&(p.kind||'Βαθμοφόρος')!=='Μέλος';
 const isMem=p=>(p.kind||'')==='Μέλος';
-const pn=p=>p&&p.id?`<span class="pn" data-p="${p.id}">${esc(nm(p))}</span>`:esc(nm(p||{}));
+const pnData=p=>({id:p&&p.id?p.id:null,name:nm(p||{}),can:!!(p&&p.id)});
+const pn=p=>{const d=pnData(p);return d.can?`<span class="pn" data-p="${d.id}">${esc(d.name)}</span>`:esc(d.name)};
 const pnm=p=>`<b class="pn" data-p="${p.id}">${esc(nm(p))}</b>${
   p&&p.registry_no?`<span class="am">${esc(p.registry_no)}</span>`:''}`;
 
@@ -13900,17 +13900,24 @@ async function reloadProgress(){
   if(a.data)D.mreq=a.data; if(b.data)D.prq=b.data; if(c.data)D.psig=c.data; saveCache();
 }
 
-function progScreen(sec, extra){
-  PSEC=sec;
-  return tabView('prog_'+sec, [
-    {k:'lvl', t:'Στάδια ανέλιξης',    i:'trend', fn:progressBody, d:'πού βρίσκεται καθένας'},
-    ...(!psIamKid()?[{k:'sum', t:'Συνοπτικά', i:'grid', fn:overviewBody, d:'ανά ενωμοτία · έτοιμοι για απονομή · τι περιμένει'}]:[]),
-    {k:'req', t:'Πέρασμα απαιτήσεων', i:'check', fn:passBody,     d:'καταχώρηση'},
-    ...(canHistory()?[
-    {k:'old', t:'Από το βιβλιαράκι', i:'book',  fn:histPassBody,  d:'ιστορικό — ό,τι είναι υπογεγραμμένο στο βιβλίο του παιδιού'},
-    {k:'stg', t:'Απονομές (ιστορικό)', i:'award', fn:stagePassBody, d:'στάδια και πτυχία που ήδη φοράει'}]:[]),
-    ...(extra||[])]);
-}
+const PROG_OTHONES=[['progAL','Αγέλη'],['progOP','Ομάδα'],['progKA','Κοινότητα']];
+KOMM.reg({
+  id:'proodos', module:dv('ΠΡΟ'),
+  karteles:()=>PROG_OTHONES.flatMap(([othoni,sec])=>{
+    const me=f=>({[f.name]:()=>{ PSEC=sec; return f() }})[f.name];    
+    return [
+      {othoni, k:'lvl', seira:10, titlos:'Στάδια ανέλιξης', eikonidio:'trend', fn:me(progressBody), perigrafi:'πού βρίσκεται καθένας'},
+      {othoni, k:'sum', seira:20, titlos:'Συνοπτικά', eikonidio:'grid', fn:me(overviewBody), perigrafi:'ανά ενωμοτία · έτοιμοι για απονομή · τι περιμένει',
+        fainetai:()=>{ PSEC=sec; return !psIamKid() }},
+      {othoni, k:'req', seira:30, titlos:'Πέρασμα απαιτήσεων', eikonidio:'check', fn:me(passBody), perigrafi:'καταχώρηση'},
+      {othoni, k:'old', seira:40, titlos:'Από το βιβλιαράκι', eikonidio:'book', fn:me(histPassBody), perigrafi:'ιστορικό — ό,τι είναι υπογεγραμμένο στο βιβλίο του παιδιού',
+        fainetai:()=>{ PSEC=sec; return !!canHistory() }},
+      {othoni, k:'stg', seira:50, titlos:'Απονομές (ιστορικό)', eikonidio:'award', fn:me(stagePassBody), perigrafi:'στάδια και πτυχία που ήδη φοράει',
+        fainetai:()=>{ PSEC=sec; return !!canHistory() }},
+      ...(othoni==='progKA'?[{othoni, k:'hk', seira:60, titlos:'Η.Κ.Α.Δ.Ε.', eikonidio:'book', fn:me(hkadeBody), perigrafi:'το ημερολόγιο του Ανιχνευτή'}]:[])
+    ];
+  })
+});
 let PGKEY=null, PGSEC=null, PGOFF=new Set();
 const pgMem=id=>{const b=D.bh.find(x=>x.id===id); return b&&isMem(b)?b:null};
 function pgGroups(){
@@ -34216,8 +34223,6 @@ const PRO=Object.freeze({
   awCanSig:(...a)=>awCanSig(...a),           
   kaSynodHTML:(...a)=>kaSynodHTML(...a),     
   kaSynodWire:(...a)=>kaSynodWire(...a),     
-  progScreen:(...a)=>progScreen(...a),       
-  hkadeBody:(...a)=>hkadeBody(...a),         
 });
 function myHats(){
   const fromD=(D.ph||[]).filter(h=>h.person_id===ME.person_id&&!h.valid_to);
@@ -37329,9 +37334,9 @@ async function denialsBody(){
       ||'<div class="pad dim">Καμία άρνηση.</div>'}</div>`;
 }
 V.enroll=()=>tabView('enroll',KOMM.karteles('enroll'));
-V.progAL=()=>PRO.progScreen('Αγέλη');
-V.progOP=()=>PRO.progScreen('Ομάδα');
-V.progKA=()=>PRO.progScreen('Κοινότητα', KOMM.karteles('progKA'));
+V.progAL=()=>tabView('prog_'+dv('Αγέλη'),KOMM.karteles('progAL'));
+V.progOP=()=>tabView('prog_'+dv('Ομάδα'),KOMM.karteles('progOP'));
+V.progKA=()=>tabView('prog_'+dv('Κοινότητα'),KOMM.karteles('progKA'));
 V.progress=()=>V.progOP();           
 
 $('gver').textContent='build '+BUILD;
