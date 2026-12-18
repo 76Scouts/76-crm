@@ -2019,7 +2019,7 @@ MOD.efolder={id:'efolder',t:dv('Φάκελος δράσης'),i:'flag',s:'live'}
 
 const V={};
 
-const BUILD='2026-12-18 19:02'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
+const BUILD='2026-12-18 19:56'; let DIAG=[], WHO=null, LOADMS=0, LOADED=false, CUT=[];
 let ADTQ='', ADTHIT=null, ADTT=null; let ME={email:null}, D={bh:[],my:[],ss:[],att:[],cert:[],gu:[],sen:[],ev:[],pa:[],med:[],ecs:[],tr:[],st:[],rt:[],rq:[],rs:[],rp:[],or:[],ph:[],sh:[],ho:[],pe:[],doc:[],pc:[],ct:[],veh:[],vl:[],vi:[],mf:[],dr:[],ed:[],ft:[],ci:[],ho2:[],sg:[],cl:[],pr:[],sc:[]}, YEAR=curScoutYear(), ROUTE='dash', CONTACTED={};
 try{CONTACTED=JSON.parse(localStorage.getItem('e76:contacted')||'{}')}catch(e){}
 let CALLLOG={}; try{CALLLOG=JSON.parse(localStorage.getItem('e76:calllog')||'{}')}catch(e){}
@@ -20487,6 +20487,40 @@ async function fcOroiMount(rows){
       ${l.map(x=>`<div>${esc(x.title)} <span class="dim">(${esc(x.oroi)})</span> — <b>${t('θέλει νέα δημοσίευση ως')} ${x.ws?esc(fdate(x.ws)):'…'}</b></div>`).join('')}</div>`;
   }catch(e){}
 }
+const fcRoles=td=>{
+  const all=[...td.querySelectorAll('.ffrole')], on=all.filter(i=>i.checked);
+  return (!on.length||on.length===all.length)?[]:on.map(i=>i.value);
+};
+const fcRead=td=>({
+  applies_to:(td.querySelector('[data-ff="applies_to"]')||{}).value||'Βαθμοφόρος',
+  sections:[...td.querySelectorAll('.ffsec:checked')].map(x=>x.value),
+  roles:fcRoles(td),
+  reach:'ίδιοι'});
+const fcTick=td=>{
+  const el=td.querySelector('#ffCount'); if(!el)return;
+  const v=fcRead(td), n=fcAudience(v).length;
+  const wide=fcAudience({...v,roles:[]}).length;
+  const cut=wide-n;
+  const cls=n?(cut>0?'warn':'ok'):'bad';
+  el.style.cssText='margin:2px 0 4px;background:var(--'+cls+'bg);color:var(--'+cls+');border-color:transparent';
+  el.innerHTML=n
+    ? `Πιάνει <b>${n}</b> ${n===1?'άτομο':'άτομα'}`
+      +(cut>0?` · τα καπέλα κόβουν <b>${cut}</b> (χωρίς αυτά: ${wide})`:'')
+    : 'Δεν πιάνει <b>κανέναν</b> — κανείς δεν θα δει αυτή τη φόρμα';
+};
+const fcWire=td=>{
+  td.querySelectorAll('.ffsec,.ffrole').forEach(i=>i.onchange=()=>fcTick(td));
+  const all=td.querySelector('[data-ffrall]'), non=td.querySelector('[data-ffrnone]');
+  const set=(sel,on)=>{td.querySelectorAll(sel).forEach(i=>i.checked=on);fcTick(td)};
+  if(all)all.onclick=()=>set('.ffrole',true);
+  if(non)non.onclick=()=>set('.ffrole',false);
+  td.querySelectorAll('[data-ffrsec]').forEach(b=>b.onclick=()=>{
+    const q=`.ffrole[data-ffsec="${b.dataset.ffrsec.replace(/"/g,'\\"')}"]`;
+    const miss=[...td.querySelectorAll(q)].some(i=>!i.checked);
+    set(q,miss);
+  });
+  fcTick(td);
+};
 const fcPedioTimi=(f,raw)=>{ const x=String(raw==null?'':raw).trim();
   return f==='kind_aliases' ? x.split(',').map(a=>a.trim()).filter(Boolean)
        : (f==='active'||f==='record_only') ? !!x
@@ -20588,40 +20622,6 @@ V.formcat=async()=>{
   fcOroiMount(rows);   
   $('view').querySelectorAll('[data-fkopen]').forEach(a=>a.onclick=e=>{ e.preventDefault(); fkAnoixe(a.dataset.fkopen); });    
 
-  const fcRoles=td=>{
-    const all=[...td.querySelectorAll('.ffrole')], on=all.filter(i=>i.checked);
-    return (!on.length||on.length===all.length)?[]:on.map(i=>i.value);
-  };
-  const fcRead=td=>({
-    applies_to:(td.querySelector('[data-ff="applies_to"]')||{}).value||'Βαθμοφόρος',
-    sections:[...td.querySelectorAll('.ffsec:checked')].map(x=>x.value),
-    roles:fcRoles(td),
-    reach:'ίδιοι'});
-  const fcTick=td=>{
-    const el=td.querySelector('#ffCount'); if(!el)return;
-    const v=fcRead(td), n=fcAudience(v).length;
-    const wide=fcAudience({...v,roles:[]}).length;
-    const cut=wide-n;
-    const cls=n?(cut>0?'warn':'ok'):'bad';
-    el.style.cssText='margin:2px 0 4px;background:var(--'+cls+'bg);color:var(--'+cls+');border-color:transparent';
-    el.innerHTML=n
-      ? `Πιάνει <b>${n}</b> ${n===1?'άτομο':'άτομα'}`
-        +(cut>0?` · τα καπέλα κόβουν <b>${cut}</b> (χωρίς αυτά: ${wide})`:'')
-      : 'Δεν πιάνει <b>κανέναν</b> — κανείς δεν θα δει αυτή τη φόρμα';
-  };
-  const fcWire=td=>{
-    td.querySelectorAll('.ffsec,.ffrole').forEach(i=>i.onchange=()=>fcTick(td));
-    const all=td.querySelector('[data-ffrall]'), non=td.querySelector('[data-ffrnone]');
-    const set=(sel,on)=>{td.querySelectorAll(sel).forEach(i=>i.checked=on);fcTick(td)};
-    if(all)all.onclick=()=>set('.ffrole',true);
-    if(non)non.onclick=()=>set('.ffrole',false);
-    td.querySelectorAll('[data-ffrsec]').forEach(b=>b.onclick=()=>{
-      const q=`.ffrole[data-ffsec="${b.dataset.ffrsec.replace(/"/g,'\\"')}"]`;
-      const miss=[...td.querySelectorAll(q)].some(i=>!i.checked);
-      set(q,miss);
-    });
-    fcTick(td);
-  };
   document.querySelectorAll('[data-ff="applies_to"]').forEach(s=>s.onchange=()=>{
     const td=s.closest('td'), box=td.querySelector('#ffRoles'); if(!box)return;
     const keep=fcRoles(td);
